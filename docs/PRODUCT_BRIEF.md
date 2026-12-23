@@ -56,5 +56,5 @@
 | 规则一致与防重复 | `frontend/src/core/ProgressStore.ts`、`backend/authService.ts` (`PUT /api/me/progress`) | `mergeCampaignProgress` 幂等并集 + 最大光尘合并，登录后通关自动同步 |
 | 跨窗通信与防卡键 | `frontend/src/modules/WindowSync.ts`、`frontend/src/modules/WindowManager.ts`、`frontend/src/input/KeyboardInput.ts` | `BroadcastChannel('game-sync')`、心跳淘汰、失焦/卸载强清远程按键 |
 | 异常恢复 | `frontend/src/modules/authClient.ts`、`frontend/src/components/AccountModal.vue` | `401` 自动清态并跳回登录、断网/恢复提醒、空态与二次确认齐全 |
-| 权限与安全 | `backend/authService.ts`、`backend/serveGame.ts`、`backend/aiRedrawProxy.ts`、`backend/desktopMode.ts` | `scrypt` 随机盐、`HttpOnly` 会话、双角色 RBAC、防 IDOR、`CSP`、回环同源校验 |
+| 权限与安全 | `backend/authService.ts`、`backend/db/schema.sql`、`backend/serveGame.ts`、`backend/aiRedrawProxy.ts`、`backend/desktopMode.ts` | SQLite 参数化查询、`scrypt` 随机盐、`HttpOnly` 会话、双角色 RBAC、防 IDOR、`CSP`、回环同源校验 |
 | 自动化测试 | `tests/*.test.ts`（`npm test`） | 覆盖坐标/吸附/30 关/跨窗清键/扩展桥/AI 计费防透支/RBAC/IDOR/注入与安全头 |

@@ -124,7 +124,7 @@
 - **200 响应**：`{ "userCount", "disabledCount", "activeSessionCount", "auditCount" }`
 
 ### `GET /api/admin/users?q=`
-纯子串安全过滤（截断至 32 字符，无 SQL 或正则拼接风险），返回脱敏 `PublicUser[]`。
+使用 SQLite 参数化 `LIKE ? ESCAPE '\'` 过滤（截断至 32 字符，转义 `%` / `_` / `\`），免疫 SQL 注入与正则注入，返回脱敏 `PublicUser[]`。
 
 - **200 响应**：`{ "users": PublicUser[], "query": string }`
 
@@ -136,7 +136,7 @@
 - **错误码**：`400` (`BAD_REQUEST`)、`401`、`403`、`404` (`NOT_FOUND`)、`413`、`415`
 
 ### `GET /api/admin/audit-logs?q=&limit=`
-查询最近审计日志（`limit` 钳制在 `1..100`，默认 `30`），按 `action` / `detail` / `actorId` 做纯子串安全过滤。
+查询最近审计日志（`limit` 钳制在 `1..100`，默认 `30`），按 `action` / `detail` / `actor_id` 使用参数化 `LIKE ? ESCAPE '\'` 过滤。
 
 - **200 响应**：`{ "logs": AuditLogEntry[], "query": string }`
 

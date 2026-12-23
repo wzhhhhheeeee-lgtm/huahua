@@ -27,8 +27,9 @@ chuangjie/
 ├── 一键启动游戏(含窗口插件).cmd         # Windows 一键免装插件启动批处理
 ├── README.md                            # 根目录快速启动与交付说明
 ├── .gitignore                           # 排除 node_modules / dist / data / release / .env.local
-├── docs/                                # 产品说明、API 文档、规格、架构与工程规范
+├── docs/                                # 产品说明、答辩稿、API 文档、规格、架构与工程规范
 │   ├── PRODUCT_BRIEF.md                 # 一页产品说明与答辩定位卡
+│   ├── DEFENSE_PPT.md                   # 6 页答辩 PPT 大纲与 3 分钟逐字稿
 │   ├── API.md                           # 与实际代码严格一致的 HTTP 接口文档
 │   └── SPEC.md / ARCHITECTURE.md / RULES.md
 ├── extension/                           # Manifest V3 配套浏览器扩展
@@ -39,7 +40,8 @@ chuangjie/
 │   └── icons/                           # icon-16.png / icon-48.png / icon-128.png
 ├── backend/                             # Node 后端服务、API 中间件与 Windows 桌面伴随源码
 │   ├── serveGame.ts                     # 生产 HTTP 静态服务、CSP 安全头、/health 与 API 网关入口
-│   ├── authService.ts                   # scrypt 哈希、HttpOnly 会话、RBAC、防 IDOR 与审计日志
+│   ├── authService.ts                   # SQLite 参数化查询、scrypt 哈希、HttpOnly 会话、RBAC、防 IDOR 与审计
+│   ├── db/schema.sql                    # SQLite 建表脚本（users / user_progress / sessions / audit_logs）
 │   ├── aiRedrawProxy.ts                 # /api/pixel-redraw* 代理、计费账本、兑换码与限流
 │   ├── desktopMode.ts                   # /api/desktop-mode 本地桥接、C# 编译与进程管理
 │   ├── extensionZip.ts                  # 无外部依赖的 ZIP Buffer 打包器

@@ -6,7 +6,7 @@
 
 ### 环境要求
 
-- **Node.js**：推荐 v22+（本机已验证 `v24.21.0`；Docker 镜像使用 `node:22-alpine`）
+- **Node.js**：推荐 v24+（已内置 `node:sqlite`，本机已验证 `v24.21.0`；Docker 镜像使用 `node:24-alpine`）
 - **浏览器**：Microsoft Edge 或 Google Chrome（桌面端体验最佳）
 - **可选（窗外模式）**：Windows 10/11 + 系统自带 `.NET Framework 4.x`
 
@@ -62,7 +62,8 @@ npm run build   # vue-tsc -b 严格类型检查 + vite build + 生成 btw-window
 ```text
 ├── backend/              # Node HTTP 生产服务、双角色鉴权、AI 代理、ZIP 打包与 Windows 窗外模式
 │   ├── serveGame.ts      # 静态资源、安全响应头（含 CSP）、/health 与结构化 API 日志
-│   ├── authService.ts    # scrypt 哈希、HttpOnly 会话、RBAC、防 IDOR、脱敏与审计日志
+│   ├── authService.ts    # SQLite 参数化查询、scrypt 哈希、HttpOnly 会话、RBAC、防 IDOR 与审计
+│   ├── db/schema.sql     # SQLite 建表脚本（users / user_progress / sessions / audit_logs）
 │   ├── aiRedrawProxy.ts  # AI 重绘异步任务代理、白名单下载、原子账本与限流
 │   ├── desktopMode.ts    # Windows 回环同源桥接与 C# WinForms 伴随程序编译
 │   ├── extensionZip.ts   # 零依赖扩展 ZIP 打包器
@@ -85,13 +86,17 @@ npm run build   # vue-tsc -b 严格类型检查 + vite build + 生成 btw-window
 
 ## 数据存储与安全说明
 
-- **持久化方式**：当前采用单机零外部依赖的原子写入 JSON 文件存储（`tmp + rename`、`0o600` 权限），路径可通过 `BTW_AUTH_STORE_FILE`（默认 `data/auth-store.json`）与 `AI_REDRAW_LEDGER_FILE` 配置；不包含数据库建表 SQL。如需多实例/关系型数据库部署，可后续迁移至 SQLite / PostgreSQL。
+- **持久化方式**：
+  - 账号、云端进度、会话哈希与审计日志使用 Node 内置 `node:sqlite` 参数化查询（`?` 占位符），由 [backend/db/schema.sql](backend/db/schema.sql) 自动建表（默认 `data/auth.db`，可通过 `BTW_AUTH_DB_FILE` 指定，兼容旧环境变量 `BTW_AUTH_STORE_FILE`），统一 `snake_case` 命名并启用外键级联。
+  - AI 重绘计费账本当前仍采用单机零依赖的原子 JSON 文件存储（`tmp + rename`、`0o600` 权限，路径由 `AI_REDRAW_LEDGER_FILE` 配置）。
 - **密钥隔离**：`GRSAI_API_KEY`、`AI_REDRAW_ACCESS_TOKEN`、`BTW_ADMIN_PASSWORD` 仅由服务端读取，严禁下发至前端或提交仓库。
 - **Git 协作规范**：本仓库通过 `.gitignore` 严格排除 `node_modules/`、`dist/`、`data/`、`release/` 与 `.env.local`。建议采用 `main`（保护分支）+ `feat/<name>` / `fix/<name>` 短期分支协作，并通过 Pull Request 评审合并，提交信息遵循 Conventional Commits（如 `feat(auth): handle expired sessions cleanly`）。
 
 ## 文档导航
 
 - [产品说明（一页版）](docs/PRODUCT_BRIEF.md)
+- [6 页答辩 PPT 大纲与 3 分钟逐字稿](docs/DEFENSE_PPT.md)
+- [数据库建表脚本（SQLite）](backend/db/schema.sql)
 - [接口文档（与实现一致）](docs/API.md)
 - [技术架构文档](docs/ARCHITECTURE.md)
 - [产品规格书](docs/SPEC.md)
