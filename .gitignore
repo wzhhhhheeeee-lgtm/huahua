@@ -1,0 +1,30 @@
+# 依赖与缓存
+node_modules/
+.pnpm-store/
+
+# 构建产物与本地发布包
+dist/
+release/
+frontend/public/downloads/*.zip
+
+# 环境变量与密钥（仅提交 .env.example）
+.env
+.env.*
+!.env.example
+*.local
+
+# 运行时持久化数据（用户/会话/账本）
+data/
+
+# 日志与临时文件
+*.log
+npm-debug.log*
+*.tmp
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.Break the Window.qoder.site

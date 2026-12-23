@@ -1,0 +1,15 @@
+node_modules
+dist
+release
+data
+.git
+.env
+.env.*
+*.local
+*.log
+.Break the Window.qoder.site
+frontend/public/downloads/*.zip
+btw-minprogram/server/node_modules
+btw-minprogram/server/dist
+btw-minprogram/project.private.config.json
+docs/requirements
