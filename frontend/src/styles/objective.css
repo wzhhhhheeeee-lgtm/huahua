@@ -1,0 +1,69 @@
+.objective-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 30px;
+  padding: 4px 14px;
+  border-top: 1px solid var(--border-hairline);
+  background: var(--bg-subbar);
+  font-size: 0.75rem;
+}
+
+.objective-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  flex: 1 1 240px;
+}
+
+.objective-icon {
+  flex-shrink: 0;
+  width: 14px;
+  height: 14px;
+  color: var(--accent-sky);
+}
+
+.objective-label {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.objective-text {
+  color: var(--text-secondary);
+  line-height: 1.4;
+}
+
+.objective-meta,
+.objective-keys {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.objective-keys {
+  color: var(--text-muted);
+}
+
+.objective-key-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+@media (max-width: 780px) {
+  .objective-keys {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .objective-strip {
+    padding-inline: 10px;
+  }
+}

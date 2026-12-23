@@ -1,0 +1,18 @@
+import { createApp } from 'vue'
+import './styles/tokens.css'
+import './style.css'
+import './styles/toolbar.css'
+import './styles/objective.css'
+import './styles/stage.css'
+import './styles/reticle.css'
+import './styles/dialogs.css'
+import './styles/cover.css'
+import './styles/tutorial.css'
+import './styles/settings.css'
+import './styles/character.css'
+import './styles/account.css'
+import './styles/controls.css'
+import './styles/theme.css'
+import App from './App.vue'
+
+createApp(App).mount('#app')

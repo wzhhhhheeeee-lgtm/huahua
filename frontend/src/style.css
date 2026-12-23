@@ -1,0 +1,223 @@
+.game-root {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+
+.startup-fit-banner {
+  position: absolute;
+  bottom: var(--space-3);
+  left: var(--space-3);
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  max-width: min(540px, calc(100% - 24px));
+  padding: 10px 12px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: var(--radius-lg);
+  background: rgba(15, 21, 34, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 16px 40px rgba(2, 6, 18, 0.72);
+  backdrop-filter: blur(8px);
+}
+
+.startup-fit-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: var(--radius-md);
+  background: rgba(56, 189, 248, 0.1);
+  color: var(--accent-sky);
+}
+
+.startup-fit-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 210px;
+  min-width: 0;
+}
+
+.startup-fit-copy strong {
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.startup-fit-copy span {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.startup-fit-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.startup-dismiss-btn {
+  min-inline-size: 30px;
+  padding: 4px;
+  border-color: var(--border-hairline);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.popup-standby-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-5);
+  background: rgba(7, 10, 18, 0.88);
+  backdrop-filter: blur(6px);
+}
+
+.popup-standby-card {
+  max-width: 460px;
+  padding: var(--space-6);
+  border: 1px solid rgba(46, 229, 157, 0.34);
+  border-radius: var(--radius-xl);
+  background: var(--bg-shell);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 24px 60px rgba(2, 6, 18, 0.78);
+}
+
+.popup-standby-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.popup-standby-card h1 {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.popup-standby-card p {
+  margin: 0 0 18px;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.toast-region {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.stage-area:has(.startup-fit-banner) .toast-region {
+  top: 12px;
+  bottom: auto;
+}
+
+.toast {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100vw - 32px);
+  padding: 9px 16px;
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: var(--radius-lg);
+  background: rgba(15, 21, 34, 0.94);
+  color: var(--text-primary);
+  box-shadow: 0 14px 36px rgba(2, 6, 18, 0.68);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  backdrop-filter: blur(8px);
+}
+
+.toast-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-emerald);
+  flex-shrink: 0;
+}
+
+.physical-align-pill {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  z-index: 18;
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100% - 24px);
+  padding: 5px 8px;
+  border: 1px solid rgba(46, 229, 157, 0.34);
+  border-radius: var(--radius-lg);
+  background: rgba(15, 21, 34, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 10px 28px rgba(2, 6, 18, 0.62);
+  backdrop-filter: blur(8px);
+}
+
+.physical-align-pill.is-collapsed {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.physical-align-toggle,
+.physical-align-readout {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.physical-align-toggle {
+  padding: 4px 10px;
+}
+
+.physical-align-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 640px) {
+  .startup-fit-banner {
+    right: var(--space-3);
+    max-width: none;
+  }
+
+}
+
+@media (forced-colors: active) {
+  .startup-fit-banner,
+  .physical-align-pill,
+  .popup-standby-card,
+  .toast {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+}

@@ -1,0 +1,107 @@
+export const GRAVITY = 0.6
+export const MOVE_SPEED = 4
+export const JUMP_VELOCITY = -12
+export const MAX_FALL_SPEED = 20
+export const PLAYER_SIZE = 16
+export const FIXED_STEP_MS = 1000 / 60
+export const COYOTE_FRAMES = 8
+export const JUMP_BUFFER_FRAMES = 8
+export const WALL_COYOTE_FRAMES = 6
+export const JUMP_CUT_MULTIPLIER = 0.52
+export const JUMP_CUT_MIN_VY = -2.2
+export const APEX_VY_THRESHOLD = 1.8
+export const APEX_GRAVITY_FACTOR = 0.82
+export const FALL_GRAVITY_FACTOR = 1.18
+export const PLATFORM_EDGE_FORGIVENESS_PX = 2
+export const CEILING_CORNER_NUDGE_PX = 4
+
+export const SYNC_CHANNEL_NAME = 'game-sync'
+export const PING_INTERVAL_MS = 100
+export const PING_PUSH_MIN_MS = 16
+export const PING_TIMEOUT_MS = 5000
+export const SYNC_CLEANUP_MS = 1000
+export const FULLSCREEN_TOLERANCE_PX = 20
+export const FULLSCREEN_AUTO_FALLBACK_SEC = 15
+
+export const TITLEBAR_HEIGHT = 28
+export const RESIZE_EDGE_SIZE = 8
+export const SNAP_THRESHOLD_PX = 16
+export const MIN_WINDOW_WIDTH = 300
+export const LEVEL2_MIN_WINDOW_WIDTH = 200
+export const MIN_WINDOW_HEIGHT = 260
+export const TOOL_WINDOW_SIZE = 420
+export const VIRTUAL_WINDOW_MARGIN = 16
+export const VIRTUAL_WINDOW_GAP = 24
+export const VIRTUAL_MAIN_WIDTH_RATIO = 0.44
+export const VIRTUAL_MAIN_HEIGHT_RATIO = 0.68
+export const VIRTUAL_TOOL_WIDTH_RATIO = 0.34
+export const VIRTUAL_TOOL_HEIGHT_RATIO = 0.58
+
+// 窗外模式自动摆窗：窗口下沿与任务栏之间预留的桌面高度（物理像素）。
+// 须不小于 DesktopGame.cs 中 `74 * scale` 的入场要求，并按 devicePixelRatio 放大以覆盖系统缩放。
+export const DESKTOP_MODE_WINDOW_GAP_PX = 96
+export const DESKTOP_MODE_FIT_MARGIN_PX = 16
+export const DESKTOP_MODE_FIT_MIN_WIDTH = 480
+export const DESKTOP_MODE_FIT_MIN_HEIGHT = 320
+
+export const PORTAL_HOLD_FRAMES = 30
+export const LEVEL_TRANSITION_MS = 950
+export const STITCH_PARTICLE_INTERVAL_MS = 1000 / 6
+export const BUOYANCY_MAX_RISE = -3.2
+export const BUOYANCY_STRENGTH = 1.2
+export const WATER_JUMP_GAIN = 0.038
+export const XRAY_MIN_OVERLAP_AREA = 10_000
+export const XRAY_PARTICLE_INTERVAL_MS = 1000 / 12
+export const LOOP_TRIGGER_PADDING = 40
+export const LOOP_MIN_HORIZONTAL_OVERLAP = 120
+export const LOOP_FOUNTAIN_SPEED = 7.2
+export const LOOP_FOUNTAIN_COLUMN_HALF_WIDTH = 44
+export const LOOP_FOUNTAIN_TOP_PADDING = 64
+export const FOUNTAIN_PARTICLE_INTERVAL_MS = 50
+
+export const SHARD_RADIUS = 20
+export const WIND_MAX_SPEED = 6
+export const SEAM_SPARK_INTERVAL_MS = 1000 / 14
+export const BUBBLE_INTERVAL_MS = 1000 / 9
+export const WIND_STREAK_INTERVAL_MS = 1000 / 18
+export const FLAME_PARTICLE_INTERVAL_MS = 1000 / 14
+export const WIND_SOUND_INTERVAL_MS = 700
+
+export const DEFAULT_MOVING_PERIOD_TICKS = 220
+export const DEFAULT_CRUMBLE_HOLD_TICKS = 60
+export const DEFAULT_CRUMBLE_RESPAWN_TICKS = 90
+export const DEFAULT_BEAT_PERIOD_TICKS = 135
+export const BEAT_WARN_TICKS = 36
+export const DEFAULT_BOOST_SPEED = 9.5
+export const DEFAULT_BOOST_DURATION_TICKS = 24
+export const DEFAULT_PARRY_RADIUS = 22
+export const DEFAULT_PARRY_BOUNCE_VY = -13
+export const DEFAULT_PARRY_RESPAWN_TICKS = 48
+export const DEFAULT_BARREL_RADIUS = 24
+export const DEFAULT_BARREL_POWER = 14
+export const DEFAULT_BARREL_AUTO_FIRE_TICKS = 48
+export const BARREL_ENTRY_GRACE_TICKS = 5
+export const BARREL_RECAPTURE_COOLDOWN_TICKS = 20
+export const BARREL_LAUNCH_HOLD_TICKS = 14
+export const DEFAULT_LASER_PERIOD_TICKS = 210
+export const DEFAULT_LASER_ON_TICKS = 36
+export const DEFAULT_LASER_WARN_TICKS = 50
+export const DEFAULT_ENEMY_WIDTH = 24
+export const DEFAULT_ENEMY_HEIGHT = 20
+export const DEFAULT_ENEMY_SPEED = 1.0
+export const DEFAULT_ENEMY_BOUNCE_VY = -11.5
+export const ENEMY_RESPAWN_TICKS = 100
+export const POGO_BOUNCE_VY = -12.8
+export const WALL_SLIDE_MAX_SPEED = 2.2
+export const WALL_JUMP_PUSH_X = 6.2
+export const WALL_JUMP_LOCK_TICKS = 10
+export const SPRING_PULSE_TICKS = 14
+
+export const CHECKPOINT_TOUCH_RADIUS = 36
+export const CHECKPOINT_REMOTE_RANGE_X = 340
+export const RESPAWN_INVULN_TICKS = 60
+export const TOOL_CATCH_BAND_TOP_OFFSET = 54
+export const TOOL_CATCH_BAND_BOTTOM_OFFSET = 8
+export const TOOL_CATCH_BOUNCE_VY = -12.8
+export const TOOL_CATCH_COOLDOWN_TICKS = 120
+export const TOOL_SLOW_TIME_FACTOR = 0.5
