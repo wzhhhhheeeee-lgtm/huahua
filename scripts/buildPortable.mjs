@@ -32,6 +32,7 @@ async function main() {
     filter: (source) => !path.resolve(source).startsWith(path.join(dist, 'downloads') + path.sep),
   })
   await cp(path.join(root, 'backend', 'desktop'), path.join(release, 'backend', 'desktop'), { recursive: true })
+  await cp(path.join(root, 'backend', 'db'), path.join(release, 'backend', 'db'), { recursive: true })
   await cp(path.join(root, 'extension'), path.join(release, 'extension'), { recursive: true })
   await mkdir(path.join(release, 'backend'), { recursive: true })
   for (const script of ['serveGame.ts', 'authService.ts', 'desktopMode.ts', 'aiRedrawProxy.ts']) {

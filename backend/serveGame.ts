@@ -98,7 +98,7 @@ export function createGameRequestHandler(options: {
   const distDir = options.distDir ?? defaultDist
   const auth = options.auth ?? createAuthService({
     ...process.env,
-    BTW_AUTH_STORE_FILE: process.env.BTW_AUTH_STORE_FILE || resolve(fileURLToPath(new URL('../', import.meta.url)), 'data/auth-store.json'),
+    BTW_AUTH_DB_FILE: process.env.BTW_AUTH_DB_FILE || process.env.BTW_AUTH_STORE_FILE || resolve(fileURLToPath(new URL('../', import.meta.url)), 'data/auth.db'),
   })
   const redraw = options.redraw ?? createAiRedrawMiddleware()
   const desktop = options.desktop ?? createDesktopMode()
@@ -154,7 +154,13 @@ export function createGameRequestHandler(options: {
     })
   }
 
-  return { handler, dispose: desktop.dispose }
+  return {
+    handler,
+    dispose: () => {
+      desktop.dispose()
+      auth.close()
+    },
+  }
 }
 
 const isEntry = process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url

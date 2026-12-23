@@ -70,9 +70,11 @@ function authPlugin(env: AuthEnv): Plugin {
     name: 'btw-auth',
     configureServer(server) {
       server.middlewares.use(handle)
+      server.httpServer?.once('close', auth.close)
     },
     configurePreviewServer(server) {
       server.middlewares.use(handle)
+      server.httpServer?.once('close', auth.close)
     },
   }
 }
@@ -115,7 +117,7 @@ export default defineConfig(({ command, mode }) => {
   const loadedAuth = loadEnv(mode, rootDir, 'BTW_')
   const authEnv: AuthEnv = {
     ...loadedAuth,
-    BTW_AUTH_STORE_FILE: loadedAuth.BTW_AUTH_STORE_FILE || path.join(rootDir, 'data/auth-store.json'),
+    BTW_AUTH_DB_FILE: loadedAuth.BTW_AUTH_DB_FILE || loadedAuth.BTW_AUTH_STORE_FILE || path.join(rootDir, 'data/auth.db'),
   }
   return {
     root: frontendDir,

@@ -1,11 +1,14 @@
 import { createHash, randomBytes, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
-import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { dirname } from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
+import { fileURLToPath } from 'node:url'
 
 export type UserRole = 'player' | 'admin'
 
 export interface AuthEnv {
+  BTW_AUTH_DB_FILE?: string
   BTW_AUTH_STORE_FILE?: string
   BTW_ADMIN_USERNAME?: string
   BTW_ADMIN_PASSWORD?: string
@@ -22,24 +25,25 @@ export interface StoredProgress {
   bestShards: Record<number, number>
 }
 
-interface StoredUser {
+interface UserRow {
   id: string
   username: string
-  usernameLower: string
+  username_lower: string
   role: UserRole
-  passwordHash: string
-  phone?: string
-  disabled: boolean
-  createdAt: number
-  progress: StoredProgress
-  progressUpdatedAt: number | null
+  password_hash: string
+  phone: string | null
+  disabled: number
+  created_at: number
+  progress_updated_at: number | null
+  completed_levels_json: string | null
+  best_shards_json: string | null
 }
 
-interface StoredSession {
-  tokenHash: string
-  userId: string
-  createdAt: number
-  expiresAt: number
+interface SessionRow {
+  token_hash: string
+  user_id: string
+  created_at: number
+  expires_at: number
 }
 
 export interface AuditLogEntry {
@@ -53,10 +57,15 @@ export interface AuditLogEntry {
   status: number
 }
 
-interface PersistedAuthStore {
-  users: StoredUser[]
-  sessions: StoredSession[]
-  auditLogs: AuditLogEntry[]
+interface AuditLogRow {
+  id: string
+  ts: number
+  action: string
+  actor_id: string | null
+  actor_role: UserRole | null
+  target_id: string | null
+  detail: string
+  status: number
 }
 
 export interface PublicUser {
@@ -77,8 +86,10 @@ const RATE_WINDOW_MS = 60_000
 const MAX_BODY_BYTES = 16 * 1024
 const MAX_AUDIT_LOGS = 200
 const MAX_LEVEL_ID = 30
+const UNAUTH_AUDIT_COOLDOWN_MS = 5_000
 const USERNAME_RE = /^[A-Za-z0-9_-]{3,24}$/
 const PHONE_RE = /^1[3-9]\d{9}$/
+const SCHEMA_SQL_PATH = fileURLToPath(new URL('./db/schema.sql', import.meta.url))
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex')
@@ -95,7 +106,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
   return timingSafeEqual(derived, expected)
 }
 
-export function maskPhone(phone: string | undefined): string | null {
+export function maskPhone(phone: string | null | undefined): string | null {
   if (!phone || !PHONE_RE.test(phone)) return null
   return `${phone.slice(0, 3)}****${phone.slice(7)}`
 }
@@ -107,6 +118,10 @@ function hashToken(token: string): string {
 function parsePositiveInt(raw: string | undefined, fallback: number): number {
   const n = Number(raw)
   return Number.isInteger(n) && n > 0 ? n : fallback
+}
+
+function escapeLike(raw: string): string {
+  return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`)
 }
 
 function sanitizeProgress(input: unknown): StoredProgress {
@@ -144,15 +159,40 @@ function sanitizeProgress(input: unknown): StoredProgress {
   }
 }
 
-function toPublicUser(user: StoredUser): PublicUser {
+function parseRowProgress(row: Pick<UserRow, 'completed_levels_json' | 'best_shards_json'>): StoredProgress {
+  try {
+    return sanitizeProgress({
+      completedLevels: row.completed_levels_json ? JSON.parse(row.completed_levels_json) : [],
+      bestShards: row.best_shards_json ? JSON.parse(row.best_shards_json) : {},
+    })
+  } catch {
+    return { completedLevels: [], bestShards: {} }
+  }
+}
+
+function toPublicUser(row: UserRow): PublicUser {
+  const progress = parseRowProgress(row)
   return {
-    id: user.id,
-    username: user.username,
-    role: user.role,
-    phoneMasked: maskPhone(user.phone),
-    disabled: user.disabled,
-    createdAt: user.createdAt,
-    completedCount: user.progress.completedLevels.length,
+    id: row.id,
+    username: row.username,
+    role: row.role,
+    phoneMasked: maskPhone(row.phone),
+    disabled: row.disabled === 1,
+    createdAt: row.created_at,
+    completedCount: progress.completedLevels.length,
+  }
+}
+
+function toAuditLogEntry(row: AuditLogRow): AuditLogEntry {
+  return {
+    id: row.id,
+    ts: row.ts,
+    action: row.action,
+    actorId: row.actor_id,
+    actorRole: row.actor_role,
+    targetId: row.target_id,
+    detail: row.detail,
+    status: row.status,
   }
 }
 
@@ -212,39 +252,6 @@ function sendError(res: ServerResponse, status: number, code: string, message: s
   sendJson(res, status, { error: { code, message } })
 }
 
-function loadStore(storeFile: string | undefined): PersistedAuthStore {
-  const empty: PersistedAuthStore = { users: [], sessions: [], auditLogs: [] }
-  if (!storeFile) return empty
-  try {
-    const parsed = JSON.parse(readFileSync(storeFile, 'utf8')) as Partial<PersistedAuthStore>
-    if (!parsed || typeof parsed !== 'object') return empty
-    return {
-      users: Array.isArray(parsed.users) ? parsed.users : [],
-      sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
-      auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs.slice(0, MAX_AUDIT_LOGS) : [],
-    }
-  } catch {
-    return empty
-  }
-}
-
-function persistStore(storeFile: string | undefined, store: PersistedAuthStore): void {
-  if (!storeFile) return
-  const tmpFile = `${storeFile}.${process.pid}.${Date.now()}.tmp`
-  try {
-    mkdirSync(dirname(storeFile), { recursive: true })
-    writeFileSync(tmpFile, JSON.stringify(store, null, 2), { encoding: 'utf8', mode: 0o600 })
-    renameSync(tmpFile, storeFile)
-  } catch (error) {
-    try {
-      unlinkSync(tmpFile)
-    } catch {
-      // Temp file may not exist.
-    }
-    console.warn('Failed to persist auth store:', error instanceof Error ? error.message : 'unknown error')
-  }
-}
-
 function sanitizeQuery(raw: string | null): string {
   return (raw ?? '').trim().slice(0, 32).toLowerCase()
 }
@@ -287,8 +294,26 @@ async function readJsonBodySafe(req: IncomingMessage): Promise<JsonBodyResult> {
   }
 }
 
+function openAuthDatabase(rawPath: string | undefined): DatabaseSync {
+  const target = rawPath?.trim() || ':memory:'
+  if (target !== ':memory:') {
+    mkdirSync(dirname(target), { recursive: true })
+  }
+  const db = new DatabaseSync(target, { enableForeignKeyConstraints: true })
+  if (target !== ':memory:') {
+    db.exec('PRAGMA journal_mode = WAL;')
+    try {
+      chmodSync(target, 0o600)
+    } catch {
+      // Ignore permission chmod differences on Windows filesystems.
+    }
+  }
+  db.exec(readFileSync(SCHEMA_SQL_PATH, 'utf8'))
+  return db
+}
+
 export function createAuthService(env: AuthEnv = process.env) {
-  const storeFile = env.BTW_AUTH_STORE_FILE?.trim() || undefined
+  const dbPath = env.BTW_AUTH_DB_FILE?.trim() || env.BTW_AUTH_STORE_FILE?.trim() || undefined
   const sessionTtlMs = parsePositiveInt(env.BTW_AUTH_SESSION_TTL_MS, DEFAULT_SESSION_TTL_MS)
   const cookieSecure = env.BTW_COOKIE_SECURE === '1' || env.BTW_COOKIE_SECURE === 'true'
   const allowedOrigins = new Set(
@@ -300,77 +325,149 @@ export function createAuthService(env: AuthEnv = process.env) {
   const loginLimiter = createRateLimiter(parsePositiveInt(env.BTW_AUTH_LOGIN_MAX_PER_MINUTE, DEFAULT_LOGIN_LIMIT))
   const registerLimiter = createRateLimiter(parsePositiveInt(env.BTW_AUTH_REGISTER_MAX_PER_MINUTE, DEFAULT_REGISTER_LIMIT))
   const dummyPasswordHash = hashPassword('__btw_dummy_timing_pad__')
+  const unauthAuditSeen = new Map<string, number>()
 
-  const store = loadStore(storeFile)
+  const db = openAuthDatabase(dbPath)
+  let closed = false
+
+  const stmtSelectUserById = db.prepare(`
+    SELECT u.id, u.username, u.username_lower, u.role, u.password_hash, u.phone,
+           u.disabled, u.created_at, u.progress_updated_at,
+           p.completed_levels_json, p.best_shards_json
+    FROM users u
+    LEFT JOIN user_progress p ON p.user_id = u.id
+    WHERE u.id = ?
+  `)
+  const stmtSelectUserByLower = db.prepare(`
+    SELECT u.id, u.username, u.username_lower, u.role, u.password_hash, u.phone,
+           u.disabled, u.created_at, u.progress_updated_at,
+           p.completed_levels_json, p.best_shards_json
+    FROM users u
+    LEFT JOIN user_progress p ON p.user_id = u.id
+    WHERE u.username_lower = ?
+  `)
+  const stmtInsertUser = db.prepare(`
+    INSERT INTO users (id, username, username_lower, role, password_hash, phone, disabled, created_at, progress_updated_at)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, NULL)
+  `)
+  const stmtInitProgress = db.prepare(`
+    INSERT OR IGNORE INTO user_progress (user_id, completed_levels_json, best_shards_json, updated_at)
+    VALUES (?, '[]', '{}', NULL)
+  `)
+  const stmtUpsertProgress = db.prepare(`
+    INSERT INTO user_progress (user_id, completed_levels_json, best_shards_json, updated_at)
+    VALUES (?, ?, ?, ?)
+    ON CONFLICT(user_id) DO UPDATE SET
+      completed_levels_json = excluded.completed_levels_json,
+      best_shards_json = excluded.best_shards_json,
+      updated_at = excluded.updated_at
+  `)
+  const stmtTouchUserProgress = db.prepare(`UPDATE users SET progress_updated_at = ? WHERE id = ?`)
+  const stmtUpdateAdminRow = db.prepare(`UPDATE users SET role = 'admin', disabled = 0, password_hash = ? WHERE id = ?`)
+  const stmtUpdateUserDisabled = db.prepare(`UPDATE users SET disabled = ? WHERE id = ?`)
+  const stmtListUsers = db.prepare(`
+    SELECT u.id, u.username, u.username_lower, u.role, u.password_hash, u.phone,
+           u.disabled, u.created_at, u.progress_updated_at,
+           p.completed_levels_json, p.best_shards_json
+    FROM users u
+    LEFT JOIN user_progress p ON p.user_id = u.id
+    WHERE (? = '' OR u.username_lower LIKE ? ESCAPE '\\' OR LOWER(u.id) LIKE ? ESCAPE '\\')
+    ORDER BY u.created_at DESC
+  `)
+  const stmtInsertSession = db.prepare(`
+    INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)
+  `)
+  const stmtSelectSession = db.prepare(`
+    SELECT token_hash, user_id, created_at, expires_at FROM sessions WHERE token_hash = ? AND expires_at > ?
+  `)
+  const stmtDeleteSession = db.prepare(`DELETE FROM sessions WHERE token_hash = ?`)
+  const stmtDeleteUserSessions = db.prepare(`DELETE FROM sessions WHERE user_id = ?`)
+  const stmtSweepSessions = db.prepare(`DELETE FROM sessions WHERE expires_at <= ?`)
+  const stmtInsertAudit = db.prepare(`
+    INSERT INTO audit_logs (id, ts, action, actor_id, actor_role, target_id, detail, status)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `)
+  const stmtPruneAudit = db.prepare(`
+    DELETE FROM audit_logs
+    WHERE id NOT IN (SELECT id FROM audit_logs ORDER BY ts DESC LIMIT ?)
+  `)
+  const stmtListAudit = db.prepare(`
+    SELECT id, ts, action, actor_id, actor_role, target_id, detail, status
+    FROM audit_logs
+    WHERE (? = '' OR LOWER(action) LIKE ? ESCAPE '\\' OR LOWER(detail) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(actor_id, '')) LIKE ? ESCAPE '\\')
+    ORDER BY ts DESC
+    LIMIT ?
+  `)
+  const stmtCountOverview = db.prepare(`
+    SELECT
+      (SELECT COUNT(*) FROM users) AS user_count,
+      (SELECT COUNT(*) FROM users WHERE disabled = 1) AS disabled_count,
+      (SELECT COUNT(*) FROM sessions WHERE expires_at > ?) AS active_session_count,
+      (SELECT COUNT(*) FROM audit_logs) AS audit_count
+  `)
 
   // Optional environment-provided admin account (never hardcoded in source).
   const envAdminName = env.BTW_ADMIN_USERNAME?.trim()
   const envAdminPass = env.BTW_ADMIN_PASSWORD
   if (envAdminName && USERNAME_RE.test(envAdminName) && typeof envAdminPass === 'string' && envAdminPass.length >= 8) {
     const lower = envAdminName.toLowerCase()
-    const existing = store.users.find((u) => u.usernameLower === lower)
+    const existing = stmtSelectUserByLower.get(lower) as unknown as UserRow | undefined
     if (existing) {
-      existing.role = 'admin'
-      existing.disabled = false
-      if (!verifyPassword(envAdminPass, existing.passwordHash)) {
-        existing.passwordHash = hashPassword(envAdminPass)
-      }
+      const nextHash = verifyPassword(envAdminPass, existing.password_hash)
+        ? existing.password_hash
+        : hashPassword(envAdminPass)
+      stmtUpdateAdminRow.run(nextHash, existing.id)
     } else {
-      store.users.push({
-        id: `u_${randomUUID().slice(0, 8)}`,
-        username: envAdminName,
-        usernameLower: lower,
-        role: 'admin',
-        passwordHash: hashPassword(envAdminPass),
-        disabled: false,
-        createdAt: Date.now(),
-        progress: { completedLevels: [], bestShards: {} },
-        progressUpdatedAt: null,
-      })
+      const adminId = `u_${randomUUID().slice(0, 8)}`
+      stmtInsertUser.run(adminId, envAdminName, lower, 'admin', hashPassword(envAdminPass), null, Date.now())
+      stmtInitProgress.run(adminId)
     }
-    persistStore(storeFile, store)
   }
 
   function sweepExpiredSessions(now = Date.now()): void {
-    const before = store.sessions.length
-    store.sessions = store.sessions.filter((s) => s.expiresAt > now)
-    if (store.sessions.length !== before) persistStore(storeFile, store)
+    stmtSweepSessions.run(now)
   }
 
   function audit(
     action: string,
     status: number,
     detail: string,
-    actor: StoredUser | null = null,
+    actor: Pick<UserRow, 'id' | 'role'> | null = null,
     targetId: string | null = null,
-    persist = true,
   ): void {
-    store.auditLogs.unshift({
-      id: randomUUID().slice(0, 8),
-      ts: Date.now(),
+    stmtInsertAudit.run(
+      randomUUID().slice(0, 8),
+      Date.now(),
       action,
-      actorId: actor?.id ?? null,
-      actorRole: actor?.role ?? null,
+      actor?.id ?? null,
+      actor?.role ?? null,
       targetId,
-      detail: detail.slice(0, 120),
+      detail.slice(0, 120),
       status,
-    })
-    if (store.auditLogs.length > MAX_AUDIT_LOGS) store.auditLogs.length = MAX_AUDIT_LOGS
-    if (persist) persistStore(storeFile, store)
+    )
+    stmtPruneAudit.run(MAX_AUDIT_LOGS)
   }
 
-  function issueSession(res: ServerResponse, user: StoredUser): StoredSession {
+  function auditUnauthenticated(pathname: string): void {
+    const now = Date.now()
+    const last = unauthAuditSeen.get(pathname) ?? 0
+    if (now - last < UNAUTH_AUDIT_COOLDOWN_MS) return
+    unauthAuditSeen.set(pathname, now)
+    if (unauthAuditSeen.size > 256) {
+      for (const [k, ts] of unauthAuditSeen) {
+        if (now - ts >= UNAUTH_AUDIT_COOLDOWN_MS) unauthAuditSeen.delete(k)
+      }
+    }
+    audit('UNAUTHENTICATED_ACCESS', 401, `未登录访问：${pathname}`)
+  }
+
+  function issueSession(res: ServerResponse, user: UserRow): SessionRow {
     sweepExpiredSessions()
     const token = randomBytes(32).toString('base64url')
     const now = Date.now()
-    const session: StoredSession = {
-      tokenHash: hashToken(token),
-      userId: user.id,
-      createdAt: now,
-      expiresAt: now + sessionTtlMs,
-    }
-    store.sessions.push(session)
-    persistStore(storeFile, store)
+    const expiresAt = now + sessionTtlMs
+    const tokenHash = hashToken(token)
+    stmtInsertSession.run(tokenHash, user.id, now, expiresAt)
     const maxAgeSec = Math.floor(sessionTtlMs / 1000)
     const cookieParts = [
       `${SESSION_COOKIE_NAME}=${token}`,
@@ -381,7 +478,7 @@ export function createAuthService(env: AuthEnv = process.env) {
     ]
     if (cookieSecure) cookieParts.push('Secure')
     res.setHeader('Set-Cookie', cookieParts.join('; '))
-    return session
+    return { token_hash: tokenHash, user_id: user.id, created_at: now, expires_at: expiresAt }
   }
 
   function clearSessionCookie(res: ServerResponse): void {
@@ -390,15 +487,15 @@ export function createAuthService(env: AuthEnv = process.env) {
     res.setHeader('Set-Cookie', parts.join('; '))
   }
 
-  function getSession(req: IncomingMessage): { session: StoredSession; user: StoredUser } | null {
-    sweepExpiredSessions()
+  function getSession(req: IncomingMessage): { session: SessionRow; user: UserRow } | null {
+    const now = Date.now()
+    sweepExpiredSessions(now)
     const token = parseCookies(req.headers?.cookie).get(SESSION_COOKIE_NAME)
     if (!token) return null
-    const tokenHash = hashToken(token)
-    const session = store.sessions.find((s) => s.tokenHash === tokenHash && s.expiresAt > Date.now())
+    const session = stmtSelectSession.get(hashToken(token), now) as unknown as SessionRow | undefined
     if (!session) return null
-    const user = store.users.find((u) => u.id === session.userId && !u.disabled)
-    if (!user) return null
+    const user = stmtSelectUserById.get(session.user_id) as unknown as UserRow | undefined
+    if (!user || user.disabled === 1) return null
     return { session, user }
   }
 
@@ -463,27 +560,19 @@ export function createAuthService(env: AuthEnv = process.env) {
         return
       }
       const lower = username.toLowerCase()
-      if (store.users.some((u) => u.usernameLower === lower)) {
+      if (stmtSelectUserByLower.get(lower)) {
         sendError(res, 409, 'CONFLICT', '该用户名已被注册。')
         return
       }
 
-      const user: StoredUser = {
-        id: `u_${randomUUID().slice(0, 8)}`,
-        username,
-        usernameLower: lower,
-        role: 'player',
-        passwordHash: hashPassword(password),
-        phone: rawPhone || undefined,
-        disabled: false,
-        createdAt: Date.now(),
-        progress: { completedLevels: [], bestShards: {} },
-        progressUpdatedAt: null,
-      }
-      store.users.push(user)
+      const id = `u_${randomUUID().slice(0, 8)}`
+      const createdAt = Date.now()
+      stmtInsertUser.run(id, username, lower, 'player', hashPassword(password), rawPhone || null, createdAt)
+      stmtInitProgress.run(id)
+      const user = stmtSelectUserById.get(id) as unknown as UserRow
       const session = issueSession(res, user)
       audit('REGISTER', 201, `新用户注册：${user.username}`, user, user.id)
-      sendJson(res, 201, { user: toPublicUser(user), expiresAt: session.expiresAt })
+      sendJson(res, 201, { user: toPublicUser(user), expiresAt: session.expires_at })
       return
     }
 
@@ -512,21 +601,21 @@ export function createAuthService(env: AuthEnv = process.env) {
         sendError(res, 400, 'BAD_REQUEST', '请输入用户名和密码。')
         return
       }
-      const user = store.users.find((u) => u.usernameLower === username.toLowerCase())
-      const passwordMatches = verifyPassword(password, user?.passwordHash ?? dummyPasswordHash)
+      const user = stmtSelectUserByLower.get(username.toLowerCase()) as unknown as UserRow | undefined
+      const passwordMatches = verifyPassword(password, user?.password_hash ?? dummyPasswordHash)
       if (!user || !passwordMatches) {
         audit('LOGIN_FAILED', 401, `登录失败：${username.slice(0, 24)}`)
         sendError(res, 401, 'INVALID_CREDENTIALS', '用户名或密码错误。')
         return
       }
-      if (user.disabled) {
+      if (user.disabled === 1) {
         audit('LOGIN_DISABLED', 403, `禁用账号尝试登录：${user.username}`, user, user.id)
         sendError(res, 403, 'ACCOUNT_DISABLED', '该账号已被管理员停用。')
         return
       }
       const session = issueSession(res, user)
       audit('LOGIN', 200, `登录成功：${user.username}`, user, user.id)
-      sendJson(res, 200, { user: toPublicUser(user), expiresAt: session.expiresAt })
+      sendJson(res, 200, { user: toPublicUser(user), expiresAt: session.expires_at })
       return
     }
 
@@ -534,11 +623,7 @@ export function createAuthService(env: AuthEnv = process.env) {
     if (pathname === '/api/auth/logout' && req.method === 'POST') {
       const token = parseCookies(req.headers?.cookie).get(SESSION_COOKIE_NAME)
       const current = getSession(req)
-      if (token) {
-        const tokenHash = hashToken(token)
-        store.sessions = store.sessions.filter((s) => s.tokenHash !== tokenHash)
-        persistStore(storeFile, store)
-      }
+      if (token) stmtDeleteSession.run(hashToken(token))
       clearSessionCookie(res)
       if (current) audit('LOGOUT', 200, `退出登录：${current.user.username}`, current.user, current.user.id)
       sendJson(res, 200, { ok: true })
@@ -555,7 +640,7 @@ export function createAuthService(env: AuthEnv = process.env) {
       sendJson(res, 200, {
         authenticated: true,
         user: toPublicUser(current.user),
-        expiresAt: current.session.expiresAt,
+        expiresAt: current.session.expires_at,
       })
       return
     }
@@ -563,7 +648,7 @@ export function createAuthService(env: AuthEnv = process.env) {
     // Require valid authenticated session for all routes below.
     const current = getSession(req)
     if (!current) {
-      audit('UNAUTHENTICATED_ACCESS', 401, `未登录访问：${pathname}`, null, null, false)
+      auditUnauthenticated(pathname)
       sendError(res, 401, 'UNAUTHENTICATED', '未登录或会话已过期，请先登录。')
       return
     }
@@ -572,8 +657,8 @@ export function createAuthService(env: AuthEnv = process.env) {
     if (isMePath && req.method === 'GET') {
       sendJson(res, 200, {
         userId: current.user.id,
-        progress: current.user.progress,
-        updatedAt: current.user.progressUpdatedAt,
+        progress: parseRowProgress(current.user),
+        updatedAt: current.user.progress_updated_at,
       })
       return
     }
@@ -589,23 +674,30 @@ export function createAuthService(env: AuthEnv = process.env) {
       }
       const body = bodyResult.data
       const incoming = sanitizeProgress(body.progress ?? body)
-      const levelSet = new Set([...current.user.progress.completedLevels, ...incoming.completedLevels])
-      const mergedShards: Record<number, number> = { ...current.user.progress.bestShards }
+      const existing = parseRowProgress(current.user)
+      const levelSet = new Set([...existing.completedLevels, ...incoming.completedLevels])
+      const mergedShards: Record<number, number> = { ...existing.bestShards }
       for (const [k, v] of Object.entries(incoming.bestShards)) {
         const id = Number(k)
         mergedShards[id] = Math.max(mergedShards[id] ?? 0, v)
       }
-      current.user.progress = {
+      const merged: StoredProgress = {
         completedLevels: [...levelSet].sort((a, b) => a - b),
         bestShards: mergedShards,
       }
-      current.user.progressUpdatedAt = Date.now()
-      persistStore(storeFile, store)
-      audit('PROGRESS_SYNC', 200, `同步进度（已通 ${current.user.progress.completedLevels.length}/30）`, current.user, current.user.id)
+      const updatedAt = Date.now()
+      stmtUpsertProgress.run(
+        current.user.id,
+        JSON.stringify(merged.completedLevels),
+        JSON.stringify(merged.bestShards),
+        updatedAt,
+      )
+      stmtTouchUserProgress.run(updatedAt, current.user.id)
+      audit('PROGRESS_SYNC', 200, `同步进度（已通 ${merged.completedLevels.length}/30）`, current.user, current.user.id)
       sendJson(res, 200, {
         userId: current.user.id,
-        progress: current.user.progress,
-        updatedAt: current.user.progressUpdatedAt,
+        progress: merged,
+        updatedAt,
       })
       return
     }
@@ -622,7 +714,7 @@ export function createAuthService(env: AuthEnv = process.env) {
         sendError(res, 403, 'FORBIDDEN', '无权访问其他用户的进度数据。')
         return
       }
-      const targetUser = store.users.find((u) => u.id === targetId)
+      const targetUser = stmtSelectUserById.get(targetId) as unknown as UserRow | undefined
       if (!targetUser) {
         sendError(res, 404, 'NOT_FOUND', '用户不存在。')
         return
@@ -630,8 +722,8 @@ export function createAuthService(env: AuthEnv = process.env) {
       sendJson(res, 200, {
         userId: targetUser.id,
         username: targetUser.username,
-        progress: targetUser.progress,
-        updatedAt: targetUser.progressUpdatedAt,
+        progress: parseRowProgress(targetUser),
+        updatedAt: targetUser.progress_updated_at,
       })
       return
     }
@@ -645,22 +737,28 @@ export function createAuthService(env: AuthEnv = process.env) {
       }
 
       if (pathname === '/api/admin/overview' && req.method === 'GET') {
-        sweepExpiredSessions()
+        const now = Date.now()
+        sweepExpiredSessions(now)
+        const counts = stmtCountOverview.get(now) as unknown as {
+          user_count: number
+          disabled_count: number
+          active_session_count: number
+          audit_count: number
+        }
         sendJson(res, 200, {
-          userCount: store.users.length,
-          disabledCount: store.users.filter((u) => u.disabled).length,
-          activeSessionCount: store.sessions.length,
-          auditCount: store.auditLogs.length,
+          userCount: counts.user_count,
+          disabledCount: counts.disabled_count,
+          activeSessionCount: counts.active_session_count,
+          auditCount: counts.audit_count,
         })
         return
       }
 
       if (pathname === '/api/admin/users' && req.method === 'GET') {
         const q = sanitizeQuery(parsedUrl.searchParams.get('q'))
-        const users = store.users
-          .filter((u) => !q || u.usernameLower.includes(q) || u.id.toLowerCase().includes(q))
-          .map(toPublicUser)
-        sendJson(res, 200, { users, query: q })
+        const likePattern = `%${escapeLike(q)}%`
+        const rows = stmtListUsers.all(q, likePattern, likePattern) as unknown as UserRow[]
+        sendJson(res, 200, { users: rows.map(toPublicUser), query: q })
         return
       }
 
@@ -674,7 +772,7 @@ export function createAuthService(env: AuthEnv = process.env) {
           sendError(res, 400, 'BAD_REQUEST', '用户 ID 参数无效。')
           return
         }
-        const target = store.users.find((u) => u.id === targetId)
+        const target = stmtSelectUserById.get(targetId) as unknown as UserRow | undefined
         if (!target) {
           sendError(res, 404, 'NOT_FOUND', '用户不存在。')
           return
@@ -693,35 +791,27 @@ export function createAuthService(env: AuthEnv = process.env) {
           sendError(res, 400, 'BAD_REQUEST', '不能停用当前登录的管理员账号。')
           return
         }
-        target.disabled = body.disabled
-        if (target.disabled) {
-          store.sessions = store.sessions.filter((s) => s.userId !== target.id)
-        }
-        persistStore(storeFile, store)
+        stmtUpdateUserDisabled.run(body.disabled ? 1 : 0, target.id)
+        if (body.disabled) stmtDeleteUserSessions.run(target.id)
+        const updated = stmtSelectUserById.get(target.id) as unknown as UserRow
         audit(
-          target.disabled ? 'USER_DISABLED' : 'USER_ENABLED',
+          body.disabled ? 'USER_DISABLED' : 'USER_ENABLED',
           200,
-          `${target.disabled ? '停用' : '启用'}账号：${target.username}`,
+          `${body.disabled ? '停用' : '启用'}账号：${updated.username}`,
           current.user,
-          target.id,
+          updated.id,
         )
-        sendJson(res, 200, { user: toPublicUser(target) })
+        sendJson(res, 200, { user: toPublicUser(updated) })
         return
       }
 
       if (pathname === '/api/admin/audit-logs' && req.method === 'GET') {
         const q = sanitizeQuery(parsedUrl.searchParams.get('q'))
+        const likePattern = `%${escapeLike(q)}%`
         const rawLimit = Number(parsedUrl.searchParams.get('limit') || 30)
         const limit = Number.isInteger(rawLimit) ? Math.max(1, Math.min(100, rawLimit)) : 30
-        const logs = store.auditLogs
-          .filter((entry) =>
-            !q ||
-            entry.action.toLowerCase().includes(q) ||
-            entry.detail.toLowerCase().includes(q) ||
-            (entry.actorId?.toLowerCase().includes(q) ?? false),
-          )
-          .slice(0, limit)
-        sendJson(res, 200, { logs, query: q })
+        const rows = stmtListAudit.all(q, likePattern, likePattern, likePattern, limit) as unknown as AuditLogRow[]
+        sendJson(res, 200, { logs: rows.map(toAuditLogEntry), query: q })
         return
       }
 
@@ -732,5 +822,11 @@ export function createAuthService(env: AuthEnv = process.env) {
     sendError(res, 405, 'METHOD_NOT_ALLOWED', '请求方式不受支持。')
   }
 
-  return { middleware, getSession, audit }
+  function close(): void {
+    if (closed) return
+    closed = true
+    db.close()
+  }
+
+  return { middleware, getSession, audit, close }
 }

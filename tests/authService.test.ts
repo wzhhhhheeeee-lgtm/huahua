@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { DatabaseSync } from 'node:sqlite'
 import { describe, it } from 'node:test'
 import { createAuthService, hashPassword, maskPhone, verifyPassword } from '../backend/authService.ts'
 
@@ -17,7 +18,10 @@ async function startAuthServer(env: Parameters<typeof createAuthService>[0]) {
   const addr = server.address() as { port: number }
   return {
     base: `http://127.0.0.1:${addr.port}`,
-    close: () => new Promise<void>((resolve) => server.close(() => resolve())),
+    close: async () => {
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+      auth.close()
+    },
   }
 }
 
@@ -40,9 +44,9 @@ describe('Auth & RBAC service', () => {
 
   it('enforces auth, player/admin RBAC, IDOR blocking, safe query filtering, session revocation, and zero secret leaks', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'btw-auth-'))
-    const storeFile = path.join(dir, 'auth.json')
+    const dbFile = path.join(dir, 'auth.db')
     const srv = await startAuthServer({
-      BTW_AUTH_STORE_FILE: storeFile,
+      BTW_AUTH_DB_FILE: dbFile,
       BTW_ADMIN_USERNAME: 'admin01',
       BTW_ADMIN_PASSWORD: 'AdminPassword!99',
     })
@@ -88,10 +92,23 @@ describe('Auth & RBAC service', () => {
       assert.equal(regB.status, 201)
       const bobBody = await regB.json() as { user: { id: string } }
 
-      // Persisted store must not contain plaintext passwords.
-      const rawStore = readFileSync(storeFile, 'utf8')
-      assert.equal(rawStore.includes('AlicePassword!1'), false)
-      assert.equal(rawStore.includes('AdminPassword!99'), false)
+      // Persisted SQLite database must contain normalized tables and no plaintext passwords.
+      const inspectDb = new DatabaseSync(dbFile, { readOnly: true })
+      try {
+        const tables = (inspectDb.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").all() as Array<{ name: string }>)
+          .map((row) => row.name)
+        assert.ok(tables.includes('users'))
+        assert.ok(tables.includes('user_progress'))
+        assert.ok(tables.includes('sessions'))
+        assert.ok(tables.includes('audit_logs'))
+        const aliceRow = inspectDb.prepare('SELECT password_hash FROM users WHERE username_lower = ?').get('alice') as { password_hash: string } | undefined
+        assert.ok(aliceRow?.password_hash.startsWith('scrypt$'))
+      } finally {
+        inspectDb.close()
+      }
+      const rawStore = readFileSync(dbFile)
+      assert.equal(rawStore.includes(Buffer.from('AlicePassword!1')), false)
+      assert.equal(rawStore.includes(Buffer.from('AdminPassword!99')), false)
 
       // Alice syncs her own progress.
       const syncA = await fetch(`${srv.base}/api/me/progress`, {
@@ -131,11 +148,15 @@ describe('Auth & RBAC service', () => {
       const sqliJson = await sqli.json() as { users: unknown[] }
       assert.equal(sqliJson.users.length, 0)
 
-      // Regex metacharacters treated literally.
+      // Regex and SQL LIKE metacharacters treated literally.
       const regexProbe = await fetch(`${srv.base}/api/admin/users?q=${encodeURIComponent('.*')}`, {
         headers: { Cookie: adminCookie },
       })
       assert.equal((await regexProbe.json() as { users: unknown[] }).users.length, 0)
+      const likeProbe = await fetch(`${srv.base}/api/admin/users?q=${encodeURIComponent('%')}`, {
+        headers: { Cookie: adminCookie },
+      })
+      assert.equal((await likeProbe.json() as { users: unknown[] }).users.length, 0)
 
       // Admin sees masked phone and no passwordHash in user list.
       const listRes = await fetch(`${srv.base}/api/admin/users?q=alice`, {
