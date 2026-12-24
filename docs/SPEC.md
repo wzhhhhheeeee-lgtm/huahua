@@ -50,8 +50,7 @@
 - **非阻塞实时对齐微调（`.physical-align-pill`）**：真实多窗口联机时主舞台左上角提供可折叠非阻塞对齐微调条，并支持随时使用 `Alt + 方向键` 与对齐条中的 `←` / `→` / `↑` / `↓` 按钮按工具窗画面实际移动方向进行 `-16px ~ +16px` 像素微调与一键归零；键位与归零方式同时写入玩法说明；
 - **状态条与弹窗（`GameModals`、`CharacterModal`、`AccountModal`）**：
   - 大窗/全屏检测警告弹窗与 `15s` 自动降级倒计时；
-  - 全部 30 关通关后弹出「30 关全通」结算弹窗，展示累计通关数与最佳光尘数，可重新游玩或打开帮助；
-  - 注：早期 `StartupFitBanner` / `ExtensionGuideModal` / `PopupStandby` 组件保留在源码目录中，当前主应用已改由 `CoverScreen` 流程承接。
+  - 全部 30 关通关后弹出「30 关全通」结算弹窗，展示累计通关数与最佳光尘数，可重新游玩或打开帮助。
 
 ---
 
@@ -97,7 +96,7 @@
    - 启动或点击「变为适玩窗口」时，`WindowExtensionBridge` 检测页面注入与响应标记 `BTW_EXTENSION_READY`；
    - 若扩展就绪，直接向扩展 `content.js` → `background.js` 发送 `BTW_RESIZE_WINDOW`，通过 `chrome.windows.update` 自动取消最大化/全屏并原地缩放当前浏览器窗口，同时按实际 `clientWidth`/`clientHeight` 反馈进行二次外框补偿修正（`computeRefinedBounds`）。
 2. **引导安装或独立小窗兜底**：
-   - 未连接扩展时，点击适玩按钮打开 2 步安装引导（`ExtensionGuideModal`），提供：一键复制 `chrome://extensions` / `edge://extensions` 地址、一键复制本仓库 `extension` 目录本地路径、或下载静态产物 `btw-window-extension.zip`；同时也可选择直接打开独立适玩小窗（`PopupHandoff`）。
+   - 未连接扩展时，可通过仓库根目录 `一键启动游戏(含窗口插件).cmd` 或 `npm run play`（`scripts/playWithExtension.mjs`）以 `--load-extension` 自动拉起本地 Edge/Chrome 游玩，也可直接下载静态产物 `btw-window-extension.zip` 手动加载。
    - 也可通过根目录 `一键启动游戏(含窗口插件).cmd` 或 `npm run play`（`scripts/playWithExtension.mjs`）以 `--load-extension` 自动拉起本地 Edge/Chrome 游玩。
 3. **全屏告警与自动降级（`FullscreenDetect`）**：
    - 检测到浏览器处于 F11 全屏或近似满屏最大化状态（外框尺寸逼近屏幕可用区 `FULLSCREEN_TOLERANCE_PX = 20` 内）且尚未连接可用副窗口/适玩布局时，弹出还原警告弹窗，展示 **`15s`（`FULLSCREEN_AUTO_FALLBACK_SEC`）倒计时**，超时未处理则自动切换至单屏虚拟窗口模式并给予提示。

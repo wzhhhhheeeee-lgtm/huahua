@@ -19,6 +19,7 @@ const props = defineProps<{
   defaultHero: DefaultHeroConfig
   savedCharacters: SavedCharacter[]
   notice: { message: string; error?: boolean } | null
+  authenticated?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -27,6 +28,7 @@ const emit = defineEmits<{
   setDefaultHero: [config: DefaultHeroConfig, applyAndClose?: boolean]
   saveCharacter: [sprite: CustomSpriteData, auto?: boolean]
   removeCharacter: [id: string]
+  openAccount: []
 }>()
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
@@ -54,13 +56,21 @@ let cleanupDialog: (() => void) | null = null
 
 const defaultHeroLabel = computed(() => getDefaultHeroLabel(props.defaultHero))
 const priceLabel = computed(() => workshop.billingInfo.value?.priceLabel ?? '¥0.50/次')
+const requiresLogin = computed(() => Boolean(workshop.aiRequiresAuth.value && !props.authenticated))
+const showBillingControls = computed(() => {
+  const b = workshop.billingInfo.value
+  return Boolean(b && (b.requireBalance || b.paymentQrUrl || b.canRedeem))
+})
 const insufficientBalance = computed(() => {
   const b = workshop.billingInfo.value
   return Boolean(b && b.requireBalance && b.balanceCents < b.priceCents)
 })
 const billingSummary = computed(() => {
   const b = workshop.billingInfo.value
-  if (!b) return `单价 ${priceLabel.value} · 按成功生成计费`
+  if (!b) return workshop.aiRequiresAuth.value ? '需登录账号后调用（密钥仅存服务端）' : '按成功生成记录用量'
+  if (!showBillingControls.value) {
+    return `已累计生成 ${b.generationCount} 次 · 需登录校验（未开启强制付费）`
+  }
   const spent = `¥${(b.totalChargedCents / 100).toFixed(2)}`
   const base = `已生成 ${b.generationCount} 次 · 累计 ${spent}`
   if (b.requireBalance || b.balanceCents > 0) {
@@ -80,10 +90,13 @@ const previewDownload = computed(() => {
 const aiHint = computed(() => {
   if (workshop.aiAvailable.value === null) return '正在检查服务…'
   if (!workshop.aiAvailable.value) return '服务端暂未配置 API 密钥'
+  if (requiresLogin.value) return '请先登录账号后再使用 AI 重绘（防未登录滥用额度）'
   if (insufficientBalance.value) return '余额不足，请先兑换或联系管理员充值'
   if (workshop.importing.value) return '正在读取参考图片…'
   if (!workshop.sourcePreviewUrl.value) return '上传参考图后即可调用 AI 生成建模'
-  return `参考图已就绪 · 仅成功出图时扣费 ${priceLabel.value}`
+  return showBillingControls.value
+    ? `参考图已就绪 · 仅成功出图时扣费 ${priceLabel.value}`
+    : '参考图已就绪 · 点击即可生成专属 Q 版角色'
 })
 
 function setPresetCanvasRef(id: BuiltinHeroId, el: unknown): void {
@@ -347,13 +360,15 @@ function onDialogClose(event: Event): void {
         <div class="char-ai-info">
           <div class="char-ai-title-row">
             <span class="char-ai-title">AI 上传图生成建模</span>
-            <span class="char-price-pill">{{ priceLabel }}</span>
+            <span v-if="showBillingControls" class="char-price-pill">{{ priceLabel }}</span>
           </div>
           <span class="char-ai-hint">{{ aiHint }}</span>
           <span class="char-billing-meta">{{ billingSummary }}</span>
         </div>
         <button v-if="workshop.aiAvailable.value === false" type="button" class="mini-tool-btn char-ai-btn"
           @click="workshop.refreshAiAvailability">重新检查</button>
+        <button v-else-if="requiresLogin" type="button" class="mini-tool-btn char-ai-btn"
+          @click="emit('openAccount')">去登录</button>
         <button
           v-else
           type="button"
@@ -361,10 +376,11 @@ function onDialogClose(event: Event): void {
           :disabled="!workshop.aiAvailable.value || !workshop.sourcePreviewUrl.value || insufficientBalance || workshop.aiRedrawing.value || workshop.importing.value"
           @click="workshop.redrawWithAi"
         >
-          {{ workshop.aiRedrawing.value ? '正在生成…' : insufficientBalance ? '额度不足' : `生成建模（${priceLabel}）` }}
+          {{ workshop.aiRedrawing.value ? '正在生成…' : insufficientBalance ? '额度不足' : showBillingControls ? `生成建模（${priceLabel}）` : '生成建模' }}
         </button>
       </div>
 
+      <template v-if="showBillingControls">
       <div class="char-qr-toolbar">
         <button type="button" class="mini-tool-btn" @click="qrOpen = !qrOpen">
           {{ qrOpen ? '收起收款码' : `扫码付 ${priceLabel}` }}
@@ -415,6 +431,7 @@ function onDialogClose(event: Event): void {
           {{ workshop.redeeming.value ? '兑换中…' : '兑换' }}
         </button>
       </div>
+      </template>
 
       <div v-if="workshop.aiAvailable.value && workshop.sourcePreviewUrl.value" class="char-ai-extra">
         <label class="char-ai-field">

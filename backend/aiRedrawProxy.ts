@@ -376,7 +376,15 @@ async function downloadImage(url: string, hosts: Set<string>, fetchImpl: typeof 
   return { bytes, mime }
 }
 
-export function createAiRedrawMiddleware(env: AiRedrawEnv = process.env, fetchImpl: typeof fetch = fetch) {
+export interface AiRedrawOptions {
+  isAuthenticated?: (req: IncomingMessage) => boolean
+}
+
+export function createAiRedrawMiddleware(
+  env: AiRedrawEnv = process.env,
+  fetchImpl: typeof fetch = fetch,
+  options: AiRedrawOptions = {},
+) {
   const apiKey = env.GRSAI_API_KEY?.trim()
   const endpoint = new URL('/v1/api/generate', env.GRSAI_BASE_URL?.trim() || 'https://grsai.dakka.com.cn')
   if (endpoint.protocol !== 'https:' || endpoint.username || endpoint.password) {
@@ -411,6 +419,12 @@ export function createAiRedrawMiddleware(env: AiRedrawEnv = process.env, fetchIm
   )
   const trustProxy = env.AI_REDRAW_TRUST_PROXY === '1' || env.AI_REDRAW_TRUST_PROXY === 'true'
   const accessToken = env.AI_REDRAW_ACCESS_TOKEN?.trim() || undefined
+  const isAuthenticated = options.isAuthenticated
+  const hasCallerAccess = (req: IncomingMessage): boolean => {
+    if (accessToken && hasValidAccessToken(req, accessToken)) return true
+    if (isAuthenticated) return isAuthenticated(req)
+    return !accessToken
+  }
   const redrawLimiter = createRateLimiter(parsePositiveInt(env.AI_REDRAW_MAX_PER_MINUTE, DEFAULT_MAX_REDRAW_PER_MINUTE))
   const redeemLimiter = createRateLimiter(parsePositiveInt(env.AI_REDRAW_REDEEM_MAX_PER_MINUTE, DEFAULT_MAX_REDEEM_PER_MINUTE))
 
@@ -521,7 +535,11 @@ export function createAiRedrawMiddleware(env: AiRedrawEnv = process.env, fetchIm
       return
     }
     if (path === '/api/pixel-redraw/env' && req.method === 'GET') {
-      sendJson(res, 200, { available: Boolean(apiKey), requiresToken: Boolean(accessToken) })
+      sendJson(res, 200, {
+        available: Boolean(apiKey),
+        requiresToken: Boolean(accessToken),
+        requiresAuth: Boolean(isAuthenticated),
+      })
       return
     }
     if (path === '/api/pixel-redraw/billing' && req.method === 'GET') {
@@ -535,8 +553,13 @@ export function createAiRedrawMiddleware(env: AiRedrawEnv = process.env, fetchIm
         sendError(res, 429, '兑换尝试过于频繁，请稍后再试。', 'RATE_LIMITED')
         return
       }
-      if (!hasValidAccessToken(req, accessToken)) {
-        sendError(res, 401, '需要有效的访问令牌才能兑换额度。', 'UNAUTHORIZED')
+      if (!hasCallerAccess(req)) {
+        sendError(
+          res,
+          401,
+          isAuthenticated ? '请先登录账号或提供有效访问令牌后再兑换额度。' : '需要有效的访问令牌才能兑换额度。',
+          'UNAUTHORIZED',
+        )
         return
       }
       if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json') {
@@ -568,8 +591,13 @@ export function createAiRedrawMiddleware(env: AiRedrawEnv = process.env, fetchIm
       sendError(res, 503, 'AI 重绘服务尚未配置。')
       return
     }
-    if (!hasValidAccessToken(req, accessToken)) {
-      sendError(res, 401, '需要有效的访问令牌才能调用 AI 重绘。', 'UNAUTHORIZED')
+    if (!hasCallerAccess(req)) {
+      sendError(
+        res,
+        401,
+        isAuthenticated ? '请先登录账号或提供有效访问令牌后再使用 AI 重绘。' : '需要有效的访问令牌才能调用 AI 重绘。',
+        'UNAUTHORIZED',
+      )
       return
     }
     const limit = redrawLimiter(getClientKey(req, trustProxy))

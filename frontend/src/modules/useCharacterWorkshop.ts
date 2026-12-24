@@ -1,7 +1,7 @@
 import { onBeforeUnmount, ref } from 'vue'
 import {
   fetchAiBillingInfo,
-  fetchAiRedrawAvailability,
+  fetchAiRedrawStatus,
   redrawCharacterWithAi,
   redeemAiBillingCode,
   type AiBillingInfo,
@@ -24,6 +24,7 @@ export function useCharacterWorkshop(options: CharacterWorkshopOptions = {}) {
   const sourceFileName = ref('')
   const generatedSprite = ref<CustomSpriteData | null>(null)
   const aiAvailable = ref<boolean | null>(null)
+  const aiRequiresAuth = ref(false)
   const billingInfo = ref<AiBillingInfo | null>(null)
   const redeemCode = ref('')
   const redeeming = ref(false)
@@ -61,11 +62,12 @@ export function useCharacterWorkshop(options: CharacterWorkshopOptions = {}) {
 
   async function refreshAiAvailability(): Promise<void> {
     aiAvailable.value = null
-    const [available, billing] = await Promise.all([
-      fetchAiRedrawAvailability(),
+    const [status, billing] = await Promise.all([
+      fetchAiRedrawStatus(),
       fetchAiBillingInfo(),
     ])
-    aiAvailable.value = available
+    aiAvailable.value = status.available
+    aiRequiresAuth.value = status.requiresAuth
     billingInfo.value = billing
   }
 
@@ -104,9 +106,11 @@ export function useCharacterWorkshop(options: CharacterWorkshopOptions = {}) {
         generatedSprite.value = sprite
         const updatedBilling = await fetchAiBillingInfo()
         if (updatedBilling) billingInfo.value = updatedBilling
-        const costText = updatedBilling ? updatedBilling.priceLabel : '¥0.50/次'
+        const costText = updatedBilling && (updatedBilling.requireBalance || updatedBilling.paymentQrUrl)
+          ? `（本次计费 ${updatedBilling.priceLabel}）`
+          : ''
         options.onGenerated?.(sprite)
-        aiStatusMsg.value = `绘制完成（本次计费 ${costText}）。`
+        aiStatusMsg.value = `绘制完成${costText}。`
       } finally {
         URL.revokeObjectURL(result.previewUrl)
       }
@@ -130,7 +134,7 @@ export function useCharacterWorkshop(options: CharacterWorkshopOptions = {}) {
   })
   return {
     cropRect, dragging, errorMsg, aiStatusMsg, sourcePreviewUrl, sourceFileName, generatedSprite,
-    aiAvailable, billingInfo, redeemCode, redeeming, aiExtraPrompt, aiRedrawing, importing,
+    aiAvailable, aiRequiresAuth, billingInfo, redeemCode, redeeming, aiExtraPrompt, aiRedrawing, importing,
     handleFile, refreshAiAvailability, redeemCodeSubmit, redrawWithAi, setCropRect,
   }
 }

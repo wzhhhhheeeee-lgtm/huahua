@@ -56,43 +56,47 @@ function sendPluginError(res: { headersSent?: boolean; statusCode: number; setHe
   res.end(JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'Internal server error.' } }))
 }
 
-function authPlugin(env: AuthEnv): Plugin {
-  const auth = createAuthService(env)
-  const handle = (
+function createBackendPlugins(authEnv: AuthEnv, redrawEnv: AiRedrawEnv): Plugin[] {
+  const auth = createAuthService(authEnv)
+  const redraw = createAiRedrawMiddleware(redrawEnv, fetch, {
+    isAuthenticated: (req) => auth.getSession(req) !== null,
+  })
+  const handleAuth = (
     req: Parameters<typeof auth.middleware>[0],
     res: Parameters<typeof auth.middleware>[1],
     next: () => void,
   ) => {
     void auth.middleware(req, res, next).catch(() => sendPluginError(res))
   }
-  return {
-    name: 'btw-auth',
-    configureServer(server) {
-      server.middlewares.use(handle)
-      server.httpServer?.once('close', auth.close)
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(handle)
-      server.httpServer?.once('close', auth.close)
-    },
+  const handleRedraw = (
+    req: Parameters<typeof redraw>[0],
+    res: Parameters<typeof redraw>[1],
+    next: () => void,
+  ) => {
+    void redraw(req, res, next).catch(() => sendPluginError(res))
   }
-}
-
-function aiRedrawProxyPlugin(env: AiRedrawEnv): Plugin {
-  const middleware = createAiRedrawMiddleware(env)
-  return {
-    name: 'btw-ai-redraw-proxy',
-    configureServer(server) {
-      server.middlewares.use((req, res, next) => {
-        void middleware(req, res, next).catch(() => sendPluginError(res))
-      })
+  return [
+    {
+      name: 'btw-auth',
+      configureServer(server) {
+        server.middlewares.use(handleAuth)
+        server.httpServer?.once('close', auth.close)
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(handleAuth)
+        server.httpServer?.once('close', auth.close)
+      },
     },
-    configurePreviewServer(server) {
-      server.middlewares.use((req, res, next) => {
-        void middleware(req, res, next).catch(() => sendPluginError(res))
-      })
+    {
+      name: 'btw-ai-redraw-proxy',
+      configureServer(server) {
+        server.middlewares.use(handleRedraw)
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(handleRedraw)
+      },
     },
-  }
+  ]
 }
 
 // https://vite.dev/config/
@@ -106,7 +110,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     root: frontendDir,
     envDir: rootDir,
-    plugins: [vue(), extensionDownloadPlugin(), authPlugin(authEnv), aiRedrawProxyPlugin(env)],
+    plugins: [vue(), extensionDownloadPlugin(), ...createBackendPlugins(authEnv, env)],
     build: {
       outDir: path.join(rootDir, 'dist'),
       emptyOutDir: true,

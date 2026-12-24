@@ -9,6 +9,7 @@
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "start": "node --env-file-if-exists=.env.local backend/serveGame.ts",
+    "demo:check": "node scripts/demoCheck.mjs",
     "test": "node --import ./tests/register.mjs --test tests/game.test.ts tests/enrichment.test.ts tests/levels30.test.ts tests/extensionBridge.test.ts tests/crossWindowInput.test.ts tests/aiRedraw.test.ts tests/tutorial.test.ts tests/progress.test.ts tests/serveSecurity.test.ts tests/authService.test.ts"
   },
   "dependencies": {

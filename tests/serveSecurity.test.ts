@@ -77,7 +77,7 @@ describe('HTTP server security, health, and unified errors', () => {
     })
 
     const envRes = await callAi(middleware, '/api/pixel-redraw/env')
-    assert.deepEqual(JSON.parse(envRes.body.toString()), { available: true, requiresToken: true })
+    assert.deepEqual(JSON.parse(envRes.body.toString()), { available: true, requiresToken: true, requiresAuth: false })
 
     const denied = await callAi(middleware, '/api/pixel-redraw/billing/redeem', { code: 'VIP100' })
     assert.equal(denied.status, 401)
@@ -91,6 +91,31 @@ describe('HTTP server security, health, and unified errors', () => {
     )
     assert.equal(allowed.status, 200)
     assert.equal(JSON.parse(allowed.body.toString()).balanceCents, 100)
+  })
+
+  it('blocks unauthenticated AI redraw and redeem calls when bound to session auth', async () => {
+    let signedIn = false
+    const middleware = createAiRedrawMiddleware(
+      { GRSAI_API_KEY: 'server-only-key', AI_REDRAW_REDEEM_CODES: 'AUTH50:50' },
+      fetch,
+      { isAuthenticated: () => signedIn },
+    )
+
+    const envRes = await callAi(middleware, '/api/pixel-redraw/env')
+    assert.deepEqual(JSON.parse(envRes.body.toString()), { available: true, requiresToken: false, requiresAuth: true })
+
+    const deniedRedraw = await callAi(middleware, '/api/pixel-redraw', { referenceImage: 'iVBORw0KGgo=' })
+    assert.equal(deniedRedraw.status, 401)
+    assert.equal(JSON.parse(deniedRedraw.body.toString()).error.code, 'UNAUTHORIZED')
+
+    const deniedRedeem = await callAi(middleware, '/api/pixel-redraw/billing/redeem', { code: 'AUTH50' })
+    assert.equal(deniedRedeem.status, 401)
+    assert.equal(JSON.parse(deniedRedeem.body.toString()).error.code, 'UNAUTHORIZED')
+
+    signedIn = true
+    const allowedRedeem = await callAi(middleware, '/api/pixel-redraw/billing/redeem', { code: 'AUTH50' })
+    assert.equal(allowedRedeem.status, 200)
+    assert.equal(JSON.parse(allowedRedeem.body.toString()).balanceCents, 50)
   })
 
   it('serves the start-screen MP4 demo with a video MIME type and byte ranges', async () => {

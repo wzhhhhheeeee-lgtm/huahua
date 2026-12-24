@@ -40,15 +40,15 @@
 
 - **画面要点**：分层架构简图（`Vue UI` → `core/modules` → `backend HTTP` → `SQLite schema.sql`）+ 安全盾牌清单。
 - **逐字稿**：
-  > 工程上严格前后端分层：`frontend/src/core` 是零 DOM 依赖的纯逻辑层；后端使用 Node 内置 `node:sqlite`，由 `backend/db/schema.sql` 统一建立 `users`、`user_progress`、`sessions`、`audit_logs` 四张表，全部查询采用 `?` 参数化占位符。安全上做到五点：密码 `scrypt` 随机盐哈希与 `timingSafeEqual` 防计时枚举；`HttpOnly` 会话存 SHA-256 哈希，支持过期、注销和停用踢下线；`player/admin` 双角色逐接口后端鉴权；改 ID 读他人进度直接拦成 `403` 并写入 `IDOR_BLOCKED` 审计日志；统一返回 `CSP` 安全头和结构化 JSON 错误，不泄露堆栈。
+  > 工程上严格前后端分层：`frontend/src/core` 是零 DOM 依赖的纯逻辑层；后端使用 Node 内置 `node:sqlite`，由 `backend/db/schema.sql` 统一建立 `users`、`user_progress`、`sessions`、`audit_logs` 四张表，全部查询采用 `?` 参数化占位符。安全上做到五点：密码 `scrypt` 随机盐哈希与 `timingSafeEqual` 防计时枚举；`HttpOnly` 会话存 SHA-256 哈希，支持过期、注销和停用踢下线；`player/admin` 双角色逐接口后端鉴权（AI 重绘与兑换码也已绑定登录态或令牌校验）；改 ID 读他人进度直接拦成 `403` 并写入 `IDOR_BLOCKED` 审计日志；统一返回 `CSP` 安全头和结构化 JSON 错误，不泄露堆栈。
 
 ---
 
 ## 第 6 页 · 验证成果与现场演示入口（2:35–3:00，25 秒）
 
-- **画面要点**：3 个关键数字（`100+` 自动化测试全绿、`1.2s` 构建、Docker 多阶段非 root 部署）+ 下一步路线图 + 「进入实操演示」提示。
+- **画面要点**：3 个关键数字（**93 条自动化测试全绿**、**约 0.4s 构建**、Docker 多阶段非 root 部署）+ 下一步路线图 + 「进入实操演示」提示。
 - **逐字稿**：
-  > 目前项目配有 100 多条自动化测试、Docker 多阶段非 root 部署，以及与代码严格一致的 `README` 和 `API.md`，新机器 30 分钟内就能跑通。后续我们会继续补充多端试用样本，并按需接入 HTTPS 与多实例数据库。下面我直接现场演示主流程、账号同步，以及未登录越权和 SQL 注入拦截两组必测项，谢谢各位老师！
+  > 目前项目配有 93 条自动化测试、Docker 多阶段非 root 部署，以及与代码严格一致的 `README` 和 `API.md`，新机器 30 分钟内就能跑通。后续我们会继续补充多端试用样本，并按需接入 HTTPS 与多实例数据库。下面我直接现场演示主流程、账号同步，以及未登录越权和 SQL 注入拦截两组必测项，谢谢各位老师！
 
 ---
 
@@ -56,6 +56,12 @@
 
 1. **第 1–2 关**（45 秒）：弹工具窗拼桥 → 切第 2 关拖主窗右蓝边挤水。
 2. **账号与管理员**（45 秒）：展示 `alice` 脱敏手机号 `138****5678` 与本地/云端对照 → 管理员搜索空态/重置 → 停用 `alice` → 切回操作触发 `401` 自动回登录。
-3. **安全必测两组**（30 秒）：
-   - 未登录访问 `/api/me/progress` → `401 UNAUTHENTICATED`；玩家 A 改 ID 查玩家 B `/api/users/<bobId>/progress` → `403 FORBIDDEN`，审计日志出现 `IDOR_BLOCKED`。
-   - 管理员搜索框输入 `' OR 1=1 --` → 参数化 `LIKE ?` 返回空数组 `[]`，不报错不泄露。
+3. **安全必测两组**（30 秒）：运行安全彩排命令 `npm run demo:check`（自动使用隔离临时 SQLite 库，零风险）：
+   - 未登录访问 `/api/me/progress` 和 `POST /api/pixel-redraw` → `401`；玩家 A 改 ID 查玩家 B `/api/users/<bobId>/progress` → `403 FORBIDDEN`，审计日志出现 `IDOR_BLOCKED`。
+   - 管理员搜索框输入 `' OR 1=1 --` 与 `%` → 参数化 `LIKE ?` 返回空数组 `[]`，不报错不泄露。
+
+## 上场前防翻车清单
+
+- **绝对不要在投影上打开 `.env.local` 抄密码**（里面有真实 `GRSAI_API_KEY`）；提前复制好 `admin` 密码备用（或改成顺手、≥8 位的演示密码）。
+- 提前在浏览器测通 `http://127.0.0.1:4173`（或 `npm run play` 自动加载窗口扩展）；教室投影偏小或拦截弹窗时直接切顶栏「虚拟窗」演示。
+- 现场演示建议运行 `npm run demo:check`，不打印任何密钥值，且不污染本地 `data/auth.db`。

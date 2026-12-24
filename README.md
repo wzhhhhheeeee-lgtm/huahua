@@ -51,8 +51,9 @@ cp .env.example .env.local
 ### 5. 自动化测试与构建校验
 
 ```bash
-npm test        # Node 内置 test runner（10 份测试文件，100+ 用例）
-npm run build   # vue-tsc -b 严格类型检查 + vite build + 生成 btw-window-extension.zip
+npm test            # Node 内置 test runner（10 份测试文件，93 用例）
+npm run build       # vue-tsc -b 严格类型检查 + vite build + 生成 btw-window-extension.zip
+npm run demo:check  # 隔离临时 SQLite 库安全彩排（不打印密钥、不污染本地数据）
 ```
 
 ## 目录结构

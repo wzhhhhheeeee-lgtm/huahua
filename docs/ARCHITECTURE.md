@@ -124,13 +124,11 @@ chuangjie/
     │   ├── MainStageWindow.vue          # 主舞台画布容器与 `.window-reticle` 叠加边框/物理挤水样式
     │   ├── VirtualWindow.vue            # 虚拟工具窗渲染容器（标题栏拖拽区与右/底缩放边框）
     │   ├── GameToolbar.vue              # 顶部游戏工具栏、视图与模式组及实时关卡目标提示
-    │   ├── CharacterModal.vue           # 自定义角色工坊弹窗（默认选择/裁剪/调参/擦除/AI 重绘面板）
-    │   ├── ExtensionGuideModal.vue      # 浏览器扩展 2 步加载引导与 ZIP 下载面板
-    │   ├── GameModals.vue               # 玩法说明、全关卡通关结算与全屏倒计时告警三大弹窗
-    │   ├── CoverScreen.vue              # 全屏封面、关卡选择与上手入口
+    │   ├── CharacterModal.vue           # 角色建模工坊弹窗（内置预设/框选/AI 重绘与按需计费面板）
+    │   ├── AccountModal.vue             # 账号、云端进度对照与管理员审计控制台
+    │   ├── GameModals.vue               # 玩法说明、30 关全通结算与全屏倒计时告警三大弹窗
+    │   ├── CoverScreen.vue              # 全屏封面、实机演示视频、关卡选择与上手入口
     │   ├── TutorialCoach.vue            # 第 1 关局内上手卡片：玩法速览 + 5 步任务（随操作自动打勾）
-    │   ├── StartupFitBanner.vue         # 顶部非阻塞窗口尺寸建议横幅
-    │   ├── PopupStandby.vue             # 独立小窗运行期间原标签页停帧待机提示覆盖层
     │   └── DialogCloseButton.vue        # 统一弹窗关闭图标按钮
     └── styles/                          # 模块化 CSS（12 份，连同 src/style.css 共 13 份按序注入 main.ts，由 tokens.css 统一驱动）
         ├── tokens.css / toolbar.css / objective.css / stage.css
@@ -200,7 +198,7 @@ chuangjie/
 
 - **心跳淘汰**：超过 `PING_TIMEOUT_MS`（`5000ms`）未刷新心跳的对端窗口记录被自动移除；
 - **强清远程按键**：`KeyboardInput` 在副窗触发 `blur`、`visibilitychange`（隐藏）、`pagehide`、`beforeunload`、`window-closed`、或模式切入虚拟模式时立即清空对应 `sourceId` 的所有方向键状态；
-- **Host / Viewport 角色排他（`PopupHandoff`）**：点击开启独立适玩小窗后，主标签页立即进入 `PopupStandby` 暂停自身模拟与 `Canvas2D` 循环，由弹窗以 `Host` 身份接管全部模拟与持久化写回，避免双活跃引擎互相覆盖。
+- **Host / Viewport 角色排他（`PopupHandoff`）**：独立适玩小窗接管运行时，原标签页停止模拟循环以避免双活跃引擎互相覆盖。
 
 ### 3.4 浏览器扩展与第 2 关物理挤水架构
 

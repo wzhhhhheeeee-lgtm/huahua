@@ -74,24 +74,7 @@ frontend/src/components/* & App.vue & main.ts
    - `KeyboardInput` 在副窗失焦（`blur`）、隐藏（`visibilitychange`）、卸载（`pagehide` / `beforeunload`）、通道关闭及切换虚拟模式时，必须立即派发清空远程输入消息；
    - 主舞台选中/挤压高亮外框通过覆盖层 `.window-reticle` 绘制，禁止改写 `<canvas>` 内边距或 CSS 边框挤占逻辑画布坐标对齐。
 
-> 注：若在包含微信小程序子目录（`btw-minprogram/`）的完整工作区中协作，以下双端同步规范适用；当前 `chuangjie-pc` 为独立 PC 网页与 Windows 桌面仓库。
-
-### 3.3 双端强制同步红线（网页端 ↔ 微信小程序 `btw-minprogram/`）
-
-**硬性规定：每次迭代或修复游戏本体时，必须同步更新网页端（`frontend/`）与微信小程序（`btw-minprogram/`）；严禁只更新一端就宣布完成。**
-
-1. **必须同步的范围**：
-   - 物理常量与操作手感（`constants.ts`、`Physics.ts`、`LevelMechanics.ts`、输入按住/释放逻辑）；
-   - 关卡数据、机关机制、重生点与拖窗辅助（`levels/*`、`LevelRules.ts`、`AdvancedLevelRules.ts`、`LevelManager.ts`）；
-   - 默认角色与外观预设、窗口最小/最大缩放边界（`CharacterLibrary`、`VirtualWindow` ↔ `screen-layout-manager`）；
-   - 权威状态与联机载荷（`types.ts`、`GameState.ts`、快照字段、输入消息）；
-   - 渲染反馈、粒子、HUD 信息与页面文案（`renderer/*`、`pages/*`、`components/*`）以及对应测试（`tests/*` ↔ `btw-minprogram/tests/*`）。
-2. **仅允许不同步的例外（须在交付说明中明确列出）**：
-   - 仅桌面/浏览器存在的模块：`extension/`；
-   - 受微信小程序平台合规限制的功能：AI 重绘 API 代理、收款码或外部虚拟支付。
-3. **关键差异适配注意**：
-   - 小程序端 `core/*` 与全部 `miniprogram/` 文件禁止出现 `window` / `document` / `localStorage` / `BroadcastChannel` / `ResizeObserver` / `requestAnimationFrame`（见 `btw-minprogram/tests/stage5.test.ts`）；
-   - 小程序端 `Canvas2DContext` 与微信 API 类型按本地 shim 适配，渲染与多指输入需同时兼容单人与双人联机（P1 / P2 独立状态）。
+> 本仓库（`huahua` / `chuangjie-pc`）为独立 PC 网页游戏仓库，前后端代码、测试与文档均在本仓库内闭环维护。
 
 ---
 
@@ -101,7 +84,7 @@ frontend/src/components/* & App.vue & main.ts
 
 - `WindowExtensionBridge` 通信仅允许同源或安全 Origin 校验（`getTargetOrigin()`），并对调窗坐标宽高施加合理钳制；
 - `extension/background.js` 执行尺寸修改前须先调用 `ensureNormalWindowState()` 解除 `maximized` / `fullscreen` 状态；
-- `backend/aiRedrawProxy.ts` 强制校验上游地址协议（仅 `https:` 且无凭据）、下载域名白名单及图片 `16 MiB` 上限；`/api/pixel-redraw/env` 只返回布尔状态 `{ available, requiresToken }`，**严禁将 `GRSAI_API_KEY` 或 `AI_REDRAW_ACCESS_TOKEN` 明文泄露给前端**。
+- `backend/aiRedrawProxy.ts` 强制校验上游地址协议（仅 `https:` 且无凭据）、下载域名白名单及图片 `16 MiB` 上限；服务端挂载时须绑定 `auth.getSession` 登录校验（或有效 `AI_REDRAW_ACCESS_TOKEN`）；`/api/pixel-redraw/env` 只返回布尔状态 `{ available, requiresToken, requiresAuth }`，**严禁将 `GRSAI_API_KEY` 或 `AI_REDRAW_ACCESS_TOKEN` 明文泄露给前端**。
 
 ### 4.2 UI 组件与浏览器环境兼容
 
@@ -115,14 +98,12 @@ frontend/src/components/* & App.vue & main.ts
 
 ### 5.1 必跑校验命令
 
-每次代码修改完成后，提交或交付前均应运行并确保通过**双端全部 4 项**基准验证（Windows PowerShell 若拦截 `npm.ps1`，改用 `npm.cmd`；其中 `tests/aiRedraw.test.ts` 包含本地 HTTP 回环代理测试，须在允许本地回环端口监听的环境下完整运行）：
+每次代码修改完成后，提交或交付前均应运行并确保通过以下基准验证（Windows PowerShell 若拦截 `npm.ps1`，改用 `npm.cmd`；其中 `tests/aiRedraw.test.ts` 与 `tests/authService.test.ts` 包含本地 HTTP 回环代理测试，须在允许本地回环端口监听的环境下完整运行）：
 
 ```bash
-npm test                                    # 运行网页端全部 10 份单测（含 game / enrichment / levels30 / extensionBridge / crossWindowInput / aiRedraw / tutorial / progress / serveSecurity / authService）
-npm run build                               # 运行 vue-tsc -b 类型检查 + vite build（含生成 btw-window-extension.zip）
-# 仅在存在 btw-minprogram/ 子项目的完整双端仓库内执行：
-npm --prefix btw-minprogram run typecheck   # 运行微信小程序 TypeScript 严格检查
-npm --prefix btw-minprogram test            # 运行微信小程序全部单测（stage1~stage5 + levels30）
+npm test            # 运行全部 10 份单测（game / enrichment / levels30 / extensionBridge / crossWindowInput / aiRedraw / tutorial / progress / serveSecurity / authService）
+npm run build       # 运行 vue-tsc -b 类型检查 + vite build（含生成 btw-window-extension.zip）
+npm run demo:check  # 使用隔离临时 SQLite 库一键核验答辩安全必测项（不打印密钥）
 ```
 
 ### 5.2 局部快检建议

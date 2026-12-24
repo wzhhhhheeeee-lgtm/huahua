@@ -530,8 +530,10 @@ onBeforeUnmount(() => {
     <CharacterModal
       :open="isHost && characterOpen" :active-sprite="state.customSprite" :default-hero="defaultHero"
       :saved-characters="savedCharacters" :notice="characterNotice"
+      :authenticated="Boolean(authSession)"
       @close="characterOpen = false" @apply-sprite="applyCustomSprite" @set-default-hero="updateDefaultHero"
       @save-character="saveCharacter" @remove-character="removeCharacter"
+      @open-account="characterOpen = false; accountOpen = true"
     />
     <AccountModal
       :open="isHost && accountOpen"

@@ -65,7 +65,7 @@ describe('Shared AI redraw', () => {
     })
 
     const state = await request(middleware, '/api/pixel-redraw/env')
-    assert.deepEqual(JSON.parse(state.body.toString()), { available: true, requiresToken: false })
+    assert.deepEqual(JSON.parse(state.body.toString()), { available: true, requiresToken: false, requiresAuth: false })
     const result = await request(middleware, '/api/pixel-redraw', redraw)
     assert.equal(result.status, 200)
     assert.equal(result.headers.get('Content-Type'), 'image/png')
@@ -125,7 +125,7 @@ describe('Shared AI redraw', () => {
   it('reports that the service is unavailable until the owner provides a key', async () => {
     const middleware = createAiRedrawMiddleware({})
     const state = await request(middleware, '/api/pixel-redraw/env')
-    assert.deepEqual(JSON.parse(state.body.toString()), { available: false, requiresToken: false })
+    assert.deepEqual(JSON.parse(state.body.toString()), { available: false, requiresToken: false, requiresAuth: false })
     assert.equal((await request(middleware, '/api/pixel-redraw', redraw)).status, 503)
   })
 

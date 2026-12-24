@@ -146,20 +146,20 @@
 `GRSAI_API_KEY` 仅驻留服务端，前端永不可见。
 
 ### `GET /api/pixel-redraw/env`
-- **200 响应**：`{ "available": boolean, "requiresToken": boolean }`
+- **200 响应**：`{ "available": boolean, "requiresToken": boolean, "requiresAuth": boolean }`
 
 ### `GET /api/pixel-redraw/billing`
 - **200 响应**：`{ "priceCents", "priceLabel", "requireBalance", "balanceCents", "availableBalanceCents", "totalChargedCents", "generationCount", "canRedeem", "paymentQrUrl", "history" }`
 
 ### `POST /api/pixel-redraw/billing/redeem`
-兑换一次性充值码（`timingSafeEqual` 比对，重复兑换返回 `409 CONFLICT`）。若配置 `AI_REDRAW_ACCESS_TOKEN`，需携带 `Authorization: Bearer <token>` 或 `X-Access-Token: <token>`。
+兑换一次性充值码（`timingSafeEqual` 比对，重复兑换返回 `409 CONFLICT`）。服务端挂载时要求**有效登录会话（`btw_session`）或有效 `AI_REDRAW_ACCESS_TOKEN`**（`Authorization: Bearer <token>` / `X-Access-Token: <token>`）。
 
 - **请求体**：`{ "code": "string" }`
 - **200 响应**：账本快照 + `"addedCents": number`
 - **错误码**：`400`、`401` (`UNAUTHORIZED`)、`403` (`ORIGIN_FORBIDDEN`)、`409` (`CONFLICT`)、`415`、`429` (`RATE_LIMITED`)
 
 ### `POST /api/pixel-redraw`
-提交裁剪后 PNG Base64（校验 PNG 魔数）与可选 `extraPrompt`（≤500 字符），相同输入并发共享任务并防重复扣费；结果仅从白名单 HTTPS 图床下载并校验图像魔数后同源返回。
+提交裁剪后 PNG Base64（校验 PNG 魔数）与可选 `extraPrompt`（≤500 字符），相同输入并发共享任务并防重复扣费；服务端挂载时要求**有效登录会话或有效 `AI_REDRAW_ACCESS_TOKEN`**；结果仅从白名单 HTTPS 图床下载并校验图像魔数后同源返回。
 
 - **请求体**：`{ "referenceImage": "<base64 PNG>", "extraPrompt"?: "string" }`
 - **200 响应**：`Content-Type: image/png|jpeg|webp|gif`，响应头含 `X-Redraw-Price-Cents`

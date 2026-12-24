@@ -146,7 +146,9 @@ export function createGameRequestHandler(options: {
     ...process.env,
     BTW_AUTH_DB_FILE: process.env.BTW_AUTH_DB_FILE || process.env.BTW_AUTH_STORE_FILE || resolve(fileURLToPath(new URL('../', import.meta.url)), 'data/auth.db'),
   })
-  const redraw = options.redraw ?? createAiRedrawMiddleware()
+  const redraw = options.redraw ?? createAiRedrawMiddleware(process.env, fetch, {
+    isAuthenticated: (req) => auth.getSession(req) !== null,
+  })
   const log = options.log ?? ((entry) => console.log(JSON.stringify(entry)))
 
   const handler = (req: IncomingMessage, res: ServerResponse): void => {

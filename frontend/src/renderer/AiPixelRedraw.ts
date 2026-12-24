@@ -12,15 +12,31 @@ export interface AiBillingInfo {
   history: { id: string; timestamp: number; priceCents: number; label: string }[]
 }
 
-export async function fetchAiRedrawAvailability(): Promise<boolean> {
+export interface AiRedrawEnvStatus {
+  available: boolean
+  requiresToken: boolean
+  requiresAuth: boolean
+}
+
+export async function fetchAiRedrawStatus(): Promise<AiRedrawEnvStatus> {
   try {
     const response = await fetch('/api/pixel-redraw/env', { signal: AbortSignal.timeout(5000) })
-    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) return false
-    const data = await response.json() as { available?: boolean }
-    return data.available === true
+    if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) {
+      return { available: false, requiresToken: false, requiresAuth: false }
+    }
+    const data = await response.json() as Partial<AiRedrawEnvStatus>
+    return {
+      available: data.available === true,
+      requiresToken: data.requiresToken === true,
+      requiresAuth: data.requiresAuth === true,
+    }
   } catch {
-    return false
+    return { available: false, requiresToken: false, requiresAuth: false }
   }
+}
+
+export async function fetchAiRedrawAvailability(): Promise<boolean> {
+  return (await fetchAiRedrawStatus()).available
 }
 
 export async function fetchAiBillingInfo(): Promise<AiBillingInfo | null> {
