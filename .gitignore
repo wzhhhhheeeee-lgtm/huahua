@@ -7,10 +7,11 @@ dist/
 release/
 frontend/public/downloads/*.zip
 
-# 环境变量与密钥（仅提交 .env.example）
+# 环境变量与密钥（仅提交示例模板）
 .env
 .env.*
 !.env.example
+!.env.prod.example
 *.local
 
 # 运行时持久化数据（用户/会话/账本）

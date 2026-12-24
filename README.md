@@ -38,7 +38,8 @@ cp .env.example .env.local
 | 开发模式（热更新 + 全套 API 中间件） | `npm run dev` | `http://localhost:5173` |
 | 开发模式 + 自动加载窗口扩展 | `npm run play`（或双击 `一键启动游戏(含窗口插件).cmd`） | 自动打开 Edge/Chrome 并注入 `extension/` |
 | 构建并启动生产服务 | `npm run build && npm start` | `http://127.0.0.1:4173`（支持 `PORT`/`HOST`） |
-| Docker 部署 | `docker build -t btw-web . && docker run -p 4173:4173 btw-web` | 内置 `/health` 健康检查与非 root 运行 |
+| Docker Compose 部署（推荐） | `cp .env.prod.example .env && docker compose up -d --build` | 默认 `http://<服务器IP>:4173`，持久化卷 `btw-data:/app/data`，自带 `/health` 与日志轮转 |
+| Docker 单命令部署 | `docker build -t btw-web . && docker run -d -p 4173:4173 -v btw-data:/app/data btw-web` | 内置 `/health` 健康检查与非 root 运行 |
 
 ### 4. 主流程验证清单
 

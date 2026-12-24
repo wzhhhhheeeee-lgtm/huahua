@@ -1,0 +1,27 @@
+services:
+  huahua:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: huahua-btw:latest
+    container_name: huahua-btw
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-4173}:4173"
+    env_file:
+      - .env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "4173"
+      BTW_AUTH_DB_FILE: "/app/data/auth.db"
+      AI_REDRAW_LEDGER_FILE: "/app/data/ai-billing.json"
+    volumes:
+      - btw-data:/app/data
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  btw-data:
