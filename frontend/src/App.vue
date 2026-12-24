@@ -84,6 +84,7 @@ const coachOpen = ref(false)
 const tutorialComplete = computed(() => isTutorialComplete(tutorialFlags.value))
 const characterOpen = ref(false)
 const accountOpen = ref(false)
+const accountInitialTab = ref<'login' | 'register'>('login')
 const authSession = ref<AuthSessionInfo | null>(null)
 const accountLabel = computed(() => {
   if (!authSession.value) return ''
@@ -313,6 +314,11 @@ function selectLevel(levelId: number): void {
   syncUiFromState()
 }
 
+function openAccountModal(tab: 'login' | 'register' = 'login'): void {
+  accountInitialTab.value = tab
+  accountOpen.value = true
+}
+
 function handleMergedProgress(next: CampaignProgress): void {
   campaignProgress.value = next
   saveCampaignProgress(next)
@@ -433,7 +439,7 @@ onBeforeUnmount(() => {
       @select-level="selectLevel" @reset-progress="resetCampaignProgress"
       @open-tool="runtime?.windowManager.openToolWindow()" @toggle-mode="runtime?.windowManager.toggleVirtualMode()"
       @toggle-mute="muted = sound.toggleMute()" @open-character="characterOpen = true"
-      @open-account="accountOpen = true"
+      @open-account="openAccountModal('login')"
       @open-help="helpOpen = true"
     />
     <div id="game-stage" ref="stageRef" class="stage-area" tabindex="-1" aria-label="游戏舞台">
@@ -533,22 +539,25 @@ onBeforeUnmount(() => {
       :authenticated="Boolean(authSession)"
       @close="characterOpen = false" @apply-sprite="applyCustomSprite" @set-default-hero="updateDefaultHero"
       @save-character="saveCharacter" @remove-character="removeCharacter"
-      @open-account="characterOpen = false; accountOpen = true"
-    />
-    <AccountModal
-      :open="isHost && accountOpen"
-      :session="authSession"
-      :progress="campaignProgress"
-      @close="accountOpen = false"
-      @session-change="(info) => { authSession = info }"
-      @progress-merged="handleMergedProgress"
+      @open-account="characterOpen = false; openAccountModal('login')"
     />
     <CoverScreen
       v-if="isHost && coverOpen"
       :level-id="coverLevelId"
       :progress="campaignProgress"
+      :account-label="accountLabel"
       @start="startPlaying"
       @open-help="helpOpen = true"
+      @open-account="openAccountModal"
+    />
+    <AccountModal
+      :open="isHost && accountOpen"
+      :session="authSession"
+      :progress="campaignProgress"
+      :initial-tab="accountInitialTab"
+      @close="accountOpen = false"
+      @session-change="(info) => { authSession = info }"
+      @progress-merged="handleMergedProgress"
     />
     <div class="visually-hidden" aria-live="polite">{{ liveAnnouncement }}</div>
   </main>

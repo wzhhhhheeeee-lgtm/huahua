@@ -8,6 +8,7 @@ import { closeModalDialog, openModalDialog } from '../utils/dialogHelper'
 const props = defineProps<{
   levelId: number
   progress?: CampaignProgress
+  accountLabel?: string
 }>()
 
 const completedCount = computed(() => props.progress?.completedLevels.length ?? 0)
@@ -24,6 +25,7 @@ function getLevelBestShards(levelId: number): number {
 const emit = defineEmits<{
   start: [levelId: number]
   openHelp: []
+  openAccount: [tab: 'login' | 'register']
 }>()
 
 function pickInitialLevel(requested: number, progress?: CampaignProgress): number {
@@ -135,10 +137,44 @@ function start(): void {
           </span>
           <span class="cover-brand-word">滑滑窗</span>
         </div>
-        <p class="cover-nav-note">
-          <span class="cover-nav-dot" aria-hidden="true"></span>
-          {{ LEVELS.length }} 关 · {{ WORLDS.length }} 大世界 · 已通 {{ completedCount }}/{{ LEVELS.length }}<template v-if="totalBestShards > 0"> · 光尘 {{ totalBestShards }}</template>
-        </p>
+        <div class="cover-nav-right">
+          <p class="cover-nav-note">
+            <span class="cover-nav-dot" aria-hidden="true"></span>
+            {{ LEVELS.length }} 关 · {{ WORLDS.length }} 大世界 · 已通 {{ completedCount }}/{{ LEVELS.length }}<template v-if="totalBestShards > 0"> · 光尘 {{ totalBestShards }}</template>
+          </p>
+          <div class="cover-auth" role="group" aria-label="账号登录与注册">
+            <button
+              v-if="accountLabel"
+              type="button"
+              class="cover-auth-btn is-logged-in"
+              aria-haspopup="dialog"
+              :aria-label="`账号与云端进度（当前：${accountLabel}）`"
+              :title="`当前登录：${accountLabel}（点击查看云端进度或退出）`"
+              @click="emit('openAccount', 'login')"
+            >
+              <span class="cover-auth-dot" aria-hidden="true"></span>
+              <span>{{ accountLabel }}</span>
+            </button>
+            <template v-else>
+              <button
+                type="button"
+                class="cover-auth-btn"
+                aria-haspopup="dialog"
+                @click="emit('openAccount', 'login')"
+              >
+                登录
+              </button>
+              <button
+                type="button"
+                class="cover-auth-btn is-register"
+                aria-haspopup="dialog"
+                @click="emit('openAccount', 'register')"
+              >
+                注册
+              </button>
+            </template>
+          </div>
+        </div>
       </header>
 
       <main class="cover-hero">

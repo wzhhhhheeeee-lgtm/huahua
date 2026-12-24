@@ -98,6 +98,13 @@ dialog.cover-dialog::backdrop {
   letter-spacing: 0.12em;
 }
 
+.cover-nav-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
 .cover-nav-note {
   display: flex;
   align-items: center;
@@ -113,6 +120,59 @@ dialog.cover-dialog::backdrop {
   height: 5px;
   border-radius: 50%;
   background: var(--cover-accent);
+}
+
+.cover-auth {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.cover-auth-btn {
+  min-inline-size: auto;
+  min-block-size: 32px;
+  padding: 0 13px;
+  border: 1px solid var(--cover-line-strong);
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--cover-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.cover-auth-btn.is-register {
+  border-color: rgba(142, 232, 184, 0.45);
+  background: rgba(142, 232, 184, 0.12);
+  color: var(--cover-accent);
+}
+
+.cover-auth-btn.is-logged-in {
+  border-color: rgba(142, 232, 184, 0.36);
+  background: rgba(142, 232, 184, 0.08);
+  color: var(--cover-text);
+}
+
+.cover-auth-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--cover-accent);
+}
+
+@media (hover: hover) {
+  .cover-auth-btn:hover:not(:disabled) {
+    border-color: rgba(238, 242, 234, 0.42);
+    background: rgba(238, 242, 234, 0.06);
+  }
+
+  .cover-auth-btn.is-register:hover:not(:disabled) {
+    border-color: rgba(142, 232, 184, 0.72);
+    background: rgba(142, 232, 184, 0.2);
+  }
 }
 
 .cover-hero {
@@ -575,6 +635,7 @@ dialog.cover-dialog::backdrop {
 
   .cover-primary,
   .cover-secondary,
+  .cover-auth-btn,
   .cover-level,
   .cover-preview-screen {
     border: 1px solid ButtonText;

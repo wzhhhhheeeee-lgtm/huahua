@@ -56,13 +56,6 @@
   min-block-size: 38px;
 }
 
-.account-note {
-  margin: 12px 0 0;
-  font-size: 0.75rem;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
 .account-section {
   display: flex;
   flex-direction: column;

@@ -265,8 +265,8 @@ onBeforeUnmount(() => {
             class="toolbar-btn"
             :class="{ 'is-active': Boolean(accountLabel) }"
             aria-haspopup="dialog"
-            :aria-label="accountLabel ? `账号与权限中心（当前：${accountLabel}）` : '账号与权限中心'"
-            :title="accountLabel ? `当前登录：${accountLabel}` : '登录、云端同步与管理员控制台'"
+            :aria-label="accountLabel ? `账号与权限中心（当前：${accountLabel}）` : '登录或注册账号'"
+            :title="accountLabel ? `当前登录：${accountLabel}` : '登录、注册、云端同步与管理员控制台'"
             @click="emit('openAccount')"
           >
             <span v-if="accountLabel" class="status-dot" aria-hidden="true"></span>
@@ -274,7 +274,8 @@ onBeforeUnmount(() => {
               <circle cx="8" cy="5.5" r="2.7" fill="none" stroke="currentColor" stroke-width="1.5" />
               <path d="M3 13.5c.8-2.2 2.4-3.2 5-3.2s4.2 1 5 3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
             </svg>
-            <span v-if="!compactToolbar">{{ accountLabel || '账号' }}</span>
+            <span v-if="!compactToolbar">{{ accountLabel || '登录/注册' }}</span>
+            <span v-else-if="!accountLabel">登录</span>
           </button>
           <button
             type="button"

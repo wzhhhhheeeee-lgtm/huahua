@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { countTotalBestShards, mergeCampaignProgress, type CampaignProgress } from '../core/ProgressStore'
 import {
   fetchAdminAuditLogs,
@@ -24,6 +24,7 @@ const props = defineProps<{
   open: boolean
   session: AuthSessionInfo | null
   progress: CampaignProgress
+  initialTab?: 'login' | 'register'
 }>()
 
 const emit = defineEmits<{
@@ -33,7 +34,8 @@ const emit = defineEmits<{
 }>()
 
 const dialogRef = ref<HTMLDialogElement | null>(null)
-const authTab = ref<'login' | 'register'>('login')
+const usernameInputRef = ref<HTMLInputElement | null>(null)
+const authTab = ref<'login' | 'register'>(props.initialTab ?? 'login')
 const panelTab = ref<'account' | 'admin'>('account')
 const username = ref('')
 const password = ref('')
@@ -273,9 +275,14 @@ watch(() => props.open, (isOpen) => {
   if (isOpen) {
     clearFeedback()
     pendingToggleUserId.value = null
-    if (!isAdmin.value) panelTab.value = 'account'
+    if (!props.session) {
+      authTab.value = props.initialTab ?? 'login'
+    } else if (!isAdmin.value) {
+      panelTab.value = 'account'
+    }
     if (props.session) void loadCloudSummary()
     openModalDialog(dialog)
+    if (!props.session) void nextTick(() => usernameInputRef.value?.focus())
   } else {
     void closeModalDialog(dialog)
   }
@@ -311,7 +318,7 @@ function onDialogClose(event: Event): void {
           <path d="M3.8 16.5c1.1-3.1 3.3-4.6 6.2-4.6s5.1 1.5 6.2 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
         </svg>
       </span>
-      <h1 id="account-dialog-title">账号与权限中心</h1>
+      <h1 id="account-dialog-title">{{ !session ? (authTab === 'login' ? '账号登录' : '注册玩家账号') : '账号与权限中心' }}</h1>
       <DialogCloseButton label="关闭账号中心" @click="closeModalDialog(dialogRef)" />
     </div>
 
@@ -319,29 +326,26 @@ function onDialogClose(event: Event): void {
       <template v-if="!session">
         <div class="account-tabs" role="tablist" aria-label="登录或注册">
           <button type="button" role="tab" :aria-selected="authTab === 'login'" @click="authTab = 'login'; clearFeedback()">登录</button>
-          <button type="button" role="tab" :aria-selected="authTab === 'register'" @click="authTab = 'register'; clearFeedback()">注册玩家账号</button>
+          <button type="button" role="tab" :aria-selected="authTab === 'register'" @click="authTab = 'register'; clearFeedback()">注册</button>
         </div>
 
         <form class="account-form" @submit.prevent="submitAuth">
           <label class="account-field">
             <span>用户名</span>
-            <input v-model="username" type="text" maxlength="24" autocomplete="username" :aria-invalid="invalidField === 'username'" placeholder="3–24 位字母、数字、_ 或 -" required />
+            <input ref="usernameInputRef" v-model="username" type="text" maxlength="24" autocomplete="username" :aria-invalid="invalidField === 'username'" placeholder="3–24 位字母、数字、_ 或 -" required />
           </label>
           <label class="account-field">
             <span>密码</span>
             <input v-model="password" type="password" maxlength="72" :aria-invalid="invalidField === 'password'" :autocomplete="authTab === 'login' ? 'current-password' : 'new-password'" placeholder="8–72 个字符" required />
           </label>
           <label v-if="authTab === 'register'" class="account-field">
-            <span>手机号（可选，接口仅返回脱敏格式）</span>
-            <input v-model="phone" type="tel" maxlength="11" :aria-invalid="invalidField === 'phone'" placeholder="例如 13800138000" />
+            <span>手机号</span>
+            <input v-model="phone" type="tel" maxlength="11" autocomplete="tel" inputmode="numeric" :aria-invalid="invalidField === 'phone'" placeholder="例如 13800138000" />
           </label>
           <button type="submit" class="btn-primary account-submit" :disabled="busy">
             {{ busy ? '提交中…' : authTab === 'login' ? '登录' : '注册并登录' }}
           </button>
         </form>
-        <p class="account-note">
-          密码在服务端使用 <code>scrypt</code> 随机盐哈希存储，会话采用 <code>HttpOnly</code> Cookie 并自动过期；免登录仍可直接游玩全部 30 关。
-        </p>
       </template>
 
       <template v-else>
