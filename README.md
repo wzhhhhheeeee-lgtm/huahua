@@ -1,6 +1,6 @@
 # 滑滑窗（Break the Window）
 
-> **浏览器窗口就是地形。** 一款将多个桌面浏览器视口（或单屏虚拟子窗口）映射为同一连续 2D 物理世界的跨窗口物理解谜平台游戏，内置 6 大世界 30 关、AI Q 版角色重绘工坊、双角色 RBAC 账号与云端进度中心，以及 Windows 窗外模式。
+> **浏览器窗口就是地形。** 一款将多个桌面浏览器视口（或单屏虚拟子窗口）映射为同一连续 2D 物理世界的跨窗口物理解谜平台游戏，内置 6 大世界 30 关、AI Q 版角色重绘工坊、双角色 RBAC 账号与云端进度中心。
 
 ## 30 分钟内从零启动（推荐路径）
 
@@ -8,7 +8,6 @@
 
 - **Node.js**：推荐 v24+（已内置 `node:sqlite`，本机已验证 `v24.21.0`；Docker 镜像使用 `node:24-alpine`）
 - **浏览器**：Microsoft Edge 或 Google Chrome（桌面端体验最佳）
-- **可选（窗外模式）**：Windows 10/11 + 系统自带 `.NET Framework 4.x`
 
 ### 1. 安装依赖
 
@@ -39,7 +38,6 @@ cp .env.example .env.local
 | 开发模式（热更新 + 全套 API 中间件） | `npm run dev` | `http://localhost:5173` |
 | 开发模式 + 自动加载窗口扩展 | `npm run play`（或双击 `一键启动游戏(含窗口插件).cmd`） | 自动打开 Edge/Chrome 并注入 `extension/` |
 | 构建并启动生产服务 | `npm run build && npm start` | `http://127.0.0.1:4173`（支持 `PORT`/`HOST`） |
-| 打包 Windows 本地便携版 | `npm run portable` | 生成 `release/BreakTheWindow-Windows` 与 `frontend/public/downloads/BreakTheWindow-Windows.zip` |
 | Docker 部署 | `docker build -t btw-web . && docker run -p 4173:4173 btw-web` | 内置 `/health` 健康检查与非 root 运行 |
 
 ### 4. 主流程验证清单
@@ -53,21 +51,19 @@ cp .env.example .env.local
 ### 5. 自动化测试与构建校验
 
 ```bash
-npm test        # Node 内置 test runner（11 份测试文件，100+ 用例）
+npm test        # Node 内置 test runner（10 份测试文件，100+ 用例）
 npm run build   # vue-tsc -b 严格类型检查 + vite build + 生成 btw-window-extension.zip
 ```
 
 ## 目录结构
 
 ```text
-├── backend/              # Node HTTP 生产服务、双角色鉴权、AI 代理、ZIP 打包与 Windows 窗外模式
+├── backend/              # Node HTTP 生产服务、双角色鉴权、AI 代理与扩展 ZIP 打包
 │   ├── serveGame.ts      # 静态资源、安全响应头（含 CSP）、/health 与结构化 API 日志
 │   ├── authService.ts    # SQLite 参数化查询、scrypt 哈希、HttpOnly 会话、RBAC、防 IDOR 与审计
 │   ├── db/schema.sql     # SQLite 建表脚本（users / user_progress / sessions / audit_logs）
 │   ├── aiRedrawProxy.ts  # AI 重绘异步任务代理、白名单下载、原子账本与限流
-│   ├── desktopMode.ts    # Windows 回环同源桥接与 C# WinForms 伴随程序编译
-│   ├── extensionZip.ts   # 零依赖扩展 ZIP 打包器
-│   └── desktop/          # Windows .NET Framework 4.x 桌面伴随源码
+│   └── extensionZip.ts   # 零依赖扩展 ZIP 打包器
 ├── frontend/             # Vue 3 + TypeScript + Vite 前端应用
 │   └── src/
 │       ├── core/         # 纯 TS 游戏逻辑（零 DOM 硬依赖）：物理、规则、坐标、吸附、进度
@@ -79,7 +75,7 @@ npm run build   # vue-tsc -b 严格类型检查 + vite build + 生成 btw-window
 │       ├── components/   # 工具栏、封面、弹窗、虚拟/主舞台窗口、账号与角色工坊 UI
 │       └── styles/       # tokens.css 驱动的模块化暗色极客主题样式
 ├── extension/            # Manifest V3 窗口适配浏览器扩展
-├── scripts/              # 扩展直启动与 Windows 本地便携版打包脚本
+├── scripts/              # 扩展直启动脚本
 ├── tests/                # 自动化测试套件（物理、关卡、跨窗、扩展、安全与鉴权）
 └── docs/                 # 产品说明、接口文档、技术架构、规格与工程规范
 ```

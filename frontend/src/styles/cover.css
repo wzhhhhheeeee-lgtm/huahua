@@ -373,6 +373,7 @@ dialog.cover-dialog::backdrop {
 .cover-preview-screen {
   position: relative;
   overflow: hidden;
+  aspect-ratio: 1280 / 584;
   border: 1px solid var(--cover-line-strong);
   border-radius: 14px;
   background: #070a0b;
@@ -381,29 +382,44 @@ dialog.cover-dialog::backdrop {
     0 30px 80px rgba(0, 0, 0, 0.48);
 }
 
-.cover-preview-screen img {
+.cover-preview-video {
   display: block;
   width: 100%;
-  height: auto;
+  height: 100%;
+  background: #070a0b;
+  cursor: pointer;
+  object-fit: cover;
+}
+
+.cover-preview-video:focus-visible {
+  outline: 2px solid var(--cover-accent);
+  outline-offset: -2px;
 }
 
 .cover-preview-label {
-  position: absolute;
-  top: 10px;
-  right: 10px;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
   padding: 3px 7px;
-  border: 1px solid rgba(238, 242, 234, 0.16);
+  border: 1px solid var(--cover-line);
   border-radius: 5px;
-  background: rgba(8, 12, 12, 0.68);
-  color: rgba(238, 242, 234, 0.72);
+  background: rgba(238, 242, 234, 0.04);
+  color: var(--cover-muted);
   font-family: var(--font-mono);
   font-size: 0.5625rem;
-  backdrop-filter: blur(6px);
+  line-height: 1.4;
+  pointer-events: none;
+}
+
+.cover-preview-label svg {
+  flex-shrink: 0;
 }
 
 .cover-preview-caption {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
   padding-top: 9px;
@@ -425,6 +441,8 @@ dialog.cover-dialog::backdrop {
 }
 
 .cover-preview-note {
+  flex: 1 1 auto;
+  min-width: 0;
   overflow: hidden;
   color: var(--cover-quiet);
   font-size: 0.6875rem;

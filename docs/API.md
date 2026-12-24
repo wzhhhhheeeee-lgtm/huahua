@@ -1,6 +1,6 @@
 # 滑滑窗 · HTTP 接口文档
 
-> 本文档与 `backend/serveGame.ts`、`backend/authService.ts`、`backend/aiRedrawProxy.ts`、`backend/desktopMode.ts` 及 `vite.config.ts` 实际实现严格一致。
+> 本文档与 `backend/serveGame.ts`、`backend/authService.ts`、`backend/aiRedrawProxy.ts` 及 `vite.config.ts` 实际实现严格一致。
 
 ## 通用约定
 
@@ -14,12 +14,11 @@
   }
   ```
 - **安全响应头**：生产服务（`backend/serveGame.ts`）统一返回 `X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy: strict-origin-when-cross-origin`、`Permissions-Policy`、`Content-Security-Policy` 及链路跟踪头 `X-Request-Id`。
-- **同源校验**：所有非 `GET/HEAD` 的鉴权与 AI 重绘接口，以及 `/api/desktop-mode`，均校验 `Origin` 头（可通过 `BTW_ALLOWED_ORIGINS` / `AI_REDRAW_ALLOWED_ORIGINS` 配置白名单）。
+- **同源校验**：所有非 `GET/HEAD` 的鉴权与 AI 重绘接口均校验 `Origin` 头（可通过 `BTW_ALLOWED_ORIGINS` / `AI_REDRAW_ALLOWED_ORIGINS` 配置白名单）。
 - **请求体大小上限**：
   - `/api/auth/*`、`/api/me/progress`、`/api/admin/*`：`16 KiB`
   - `/api/pixel-redraw/billing/redeem`：`4 KiB`
   - `/api/pixel-redraw`：`2 MiB`
-  - `/api/desktop-mode`：`80,000 Bytes`
 
 ---
 
@@ -165,14 +164,3 @@
 - **请求体**：`{ "referenceImage": "<base64 PNG>", "extraPrompt"?: "string" }`
 - **200 响应**：`Content-Type: image/png|jpeg|webp|gif`，响应头含 `X-Redraw-Price-Cents`
 - **错误码**：`400`、`401`、`402` (`INSUFFICIENT_BALANCE`)、`403`、`415`、`422` (`CONTENT_REJECTED`)、`429`、`502` (`UPSTREAM_ERROR`)、`503` (`SERVICE_UNAVAILABLE`)、`504` (`GATEWAY_TIMEOUT`)
-
----
-
-## 6. Windows 窗外模式桥接（`backend/desktopMode.ts`）
-
-### `POST /api/desktop-mode`
-仅接受本机回环地址（`127.0.0.1` / `::1`）且同源的 `application/json` 请求，拒绝含转发头（`Forwarded` / `X-Forwarded-For`）的请求；非 Windows 返回 `409 PLATFORM_UNSUPPORTED`。
-
-- **请求体**：`action` 为 `'start' | 'frame' | 'input' | 'stop'`，数值坐标/输入计数器均在服务端做类型与有限范围校验。
-- **200 响应**：`start` 返回 `{ "id": "<uuid>" }`；`frame`/`input` 返回 `{ "phase": string }`；`stop` 返回 `{}`。
-- **错误码**：`400`、`403` (`FORBIDDEN`)、`409` (`CONFLICT` / `PLATFORM_UNSUPPORTED`)、`410` (`SESSION_EXPIRED`)、`413` (`PAYLOAD_TOO_LARGE`)

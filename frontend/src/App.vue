@@ -6,7 +6,6 @@ import CharacterModal from './components/CharacterModal.vue'
 import CoverScreen from './components/CoverScreen.vue'
 import GameModals from './components/GameModals.vue'
 import GameToolbar from './components/GameToolbar.vue'
-import LocalVersionModal from './components/LocalVersionModal.vue'
 import MainStageWindow from './components/MainStageWindow.vue'
 import TutorialCoach from './components/TutorialCoach.vue'
 import VirtualWindow from './components/VirtualWindow.vue'
@@ -31,8 +30,6 @@ import { getSnapGuideStyle, nudgeWindowByKey, windowsChanged } from './core/Virt
 import { getLevelById } from './levels/index'
 import { mountGameRuntime, type GameRuntimeHandle } from './modules/mountGameRuntime'
 import { fetchCurrentSession, isUnauthorizedError, saveCloudProgress, type AuthSessionInfo } from './modules/authClient'
-import { DesktopWindowFit } from './modules/DesktopWindowFit'
-import { useDesktopMode } from './modules/useDesktopMode'
 import { getVirtualScale, getVirtualWindowStyle, getWindowSizeLimits } from './modules/VirtualWindow'
 import { getDefaultHeroLabel } from './renderer/PixelSprites'
 import { FULLSCREEN_AUTO_FALLBACK_SEC } from './utils/constants'
@@ -105,35 +102,10 @@ const physicalAlign = ref<Point>({ ...state.physicalAlign })
 const alignPillCollapsed = ref(false)
 const stageRef = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const desktopStageRef = ref<HTMLElement | null>(null)
 const mainStageRef = ref<InstanceType<typeof MainStageWindow> | null>(null)
 
 let runtime: GameRuntimeHandle | null = null
 let toastTimer: number | null = null
-const desktopFit = new DesktopWindowFit()
-const { phase: desktopPhase, error: desktopError, start: startDesktop, stop: stopDesktop, dropToDesktop } = useDesktopMode(
-  state, () => canvasRef.value, {
-    prepareWindow: async () => {
-      const result = await desktopFit.prepare()
-      if (result === 'fitted') showToast('已自动调整窗口，露出下方桌面')
-    },
-    restoreWindow: () => { void desktopFit.restore() },
-  },
-)
-const desktopActive = computed(() => desktopPhase.value !== 'idle')
-const desktopMessage = computed(() => {
-  switch (desktopPhase.value) {
-    case 'starting': return '正在连接 Windows 桌面…'
-    case 'error': return desktopError.value
-    case 'no-space': return '请还原浏览器窗口，再缩小或往上拖，露出下方的桌面。'
-    case 'inside': return '按住 D 或 → 走进金色裂口，也可以点击「掉到桌面」。'
-    case 'outside': return '空格跳上文件方块，按 F 抱起或放下。拖低窗口，站到金色窗沿下方再跳回。'
-    case 'returned': return '你跳回了窗口。按 R 可以再玩一次。'
-    default: return ''
-  }
-})
-const localDesktopHost = ['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname)
-const localVersionOpen = ref(false)
 
 const mainRect = computed(() => uiWindows.value.find((item) => item.id === 'main') ?? stageRect.value)
 const toolWindows = computed(() => uiWindows.value.filter((item) => item.id !== 'main'))
@@ -143,12 +115,11 @@ const anyModalOpen = computed(() =>
   helpOpen.value ||
   characterOpen.value ||
   accountOpen.value ||
-  localVersionOpen.value ||
   fullscreenOpen.value ||
   (uiGameCompleted.value && !completionDismissed.value),
 )
 const mainWindowStyle = computed(() => {
-  if (mode.value === 'virtual' && !desktopActive.value) {
+  if (mode.value === 'virtual') {
     return getVirtualWindowStyle(mainRect.value, stageRect.value, virtualScale.value)
   }
   return undefined
@@ -161,31 +132,9 @@ const showPhysicalAlignPill = computed(() =>
 )
 
 watch(mode, (value) => { document.body.dataset.windowMode = value }, { immediate: true })
-watch(desktopActive, (active) => {
-  if (active) runtime?.fullscreenDetect?.stop()
-  else if (mode.value === 'physical') runtime?.fullscreenDetect?.start()
-})
 watch(tutorialComplete, (complete) => {
   if (complete && coachOpen.value) liveAnnouncement.value = '第一关教学完成，后面靠自己摸索'
 })
-
-function openDesktop(): void {
-  if (!localDesktopHost) {
-    localVersionOpen.value = true
-    return
-  }
-  if (runtime?.levelManager.isTransitioning()) {
-    showToast('关卡正在切换，请稍后进入窗外模式。')
-    return
-  }
-  if (anyModalOpen.value) return
-  void startDesktop()
-}
-
-function dropFromWindow(): void {
-  desktopStageRef.value?.focus({ preventScroll: true })
-  dropToDesktop()
-}
 
 function showToast(message: string, duration = 2600): void {
   if (anyModalOpen.value) return
@@ -413,7 +362,6 @@ onMounted(() => {
     getMainRect: () => mainRect.value, getStageRect: () => stageRect.value,
     getToolWindows: () => toolWindows.value, getVirtualScale: () => virtualScale.value,
     isPaused: () => anyModalOpen.value,
-    isDesktopActive: () => desktopActive.value,
     isFullscreenOpen: () => fullscreenOpen.value,
     onModeChange: (value) => {
       mode.value = value
@@ -471,7 +419,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('online', handleOnline)
   window.removeEventListener('unhandledrejection', handleUnhandledRejection)
   if (toastTimer !== null) window.clearTimeout(toastTimer)
-  desktopFit.dispose()
   runtime?.dispose(); sound.dispose()
 })
 </script>
@@ -483,36 +430,23 @@ onBeforeUnmount(() => {
       :mode="mode" :muted="muted" :custom-character="customCharacter"
       :progress="campaignProgress"
       :account-label="accountLabel"
-      :inert="desktopActive"
       @select-level="selectLevel" @reset-progress="resetCampaignProgress"
       @open-tool="runtime?.windowManager.openToolWindow()" @toggle-mode="runtime?.windowManager.toggleVirtualMode()"
       @toggle-mute="muted = sound.toggleMute()" @open-character="characterOpen = true"
       @open-account="accountOpen = true"
       @open-help="helpOpen = true"
-      @open-desktop="openDesktop"
     />
     <div id="game-stage" ref="stageRef" class="stage-area" tabindex="-1" aria-label="游戏舞台">
       <MainStageWindow
-        ref="mainStageRef" :mode="desktopActive ? 'physical' : mode" :width="mainRect.width" :height="mainRect.height"
+        ref="mainStageRef" :mode="mode" :width="mainRect.width" :height="mainRect.height"
         :window-style="mainWindowStyle"
         @nudge-key="handleMainKeyDown"
       >
-        <canvas ref="canvasRef" class="game-canvas" :class="{ 'desktop-canvas-hidden': desktopActive }"
+        <canvas ref="canvasRef" class="game-canvas"
           :aria-label="`滑滑窗 关卡${uiLevelId}游戏画面`" />
-        <section v-if="desktopActive" ref="desktopStageRef" class="desktop-stage" tabindex="-1" aria-label="窗外模式">
-          <div>
-            <h2>把窗户拉低一点</h2>
-            <p role="status">{{ desktopMessage }}</p>
-          </div>
-          <div class="desktop-stage-actions">
-            <button v-if="desktopPhase === 'inside'" type="button" class="toolbar-btn" @click="dropFromWindow">掉到桌面</button>
-            <button v-if="desktopPhase === 'error'" type="button" class="toolbar-btn" @click="startDesktop">重试</button>
-            <button type="button" class="toolbar-btn" @click="stopDesktop">退出窗外模式</button>
-          </div>
-        </section>
       </MainStageWindow>
       <aside
-        v-if="showPhysicalAlignPill && !desktopActive"
+        v-if="showPhysicalAlignPill"
         class="physical-align-pill"
         :class="{ 'is-collapsed': alignPillCollapsed }"
         role="region"
@@ -557,7 +491,7 @@ onBeforeUnmount(() => {
           </div>
         </template>
       </aside>
-      <template v-if="isHost && mode === 'virtual' && !desktopActive">
+      <template v-if="isHost && mode === 'virtual'">
         <VirtualWindow
           v-for="windowRect in toolWindows" :key="windowRect.id" :window-rect="windowRect"
           :stage-rect="stageRect" :other-windows="uiWindows.filter((item) => item.id !== windowRect.id)"
@@ -571,7 +505,7 @@ onBeforeUnmount(() => {
       </template>
       <TutorialCoach
         v-if="isHost"
-        :visible="coachOpen && !anyModalOpen && !desktopActive"
+        :visible="coachOpen && !anyModalOpen"
         :flags="tutorialFlags"
         :objective="uiLevelHint"
         @close="dismissCoach"
@@ -584,8 +518,8 @@ onBeforeUnmount(() => {
     </div>
     <GameModals
       :help-open="isHost && helpOpen"
-      :completion-open="isHost && uiGameCompleted && !completionDismissed && !coverOpen && !helpOpen && !characterOpen && !accountOpen && !localVersionOpen"
-      :fullscreen-open="isHost && fullscreenOpen && !coverOpen && !helpOpen && !characterOpen && !accountOpen && !localVersionOpen"
+      :completion-open="isHost && uiGameCompleted && !completionDismissed && !coverOpen && !helpOpen && !characterOpen && !accountOpen"
+      :fullscreen-open="isHost && fullscreenOpen && !coverOpen && !helpOpen && !characterOpen && !accountOpen"
       :fullscreen-countdown="fullscreenCountdown"
       :progress="campaignProgress"
       @close-help="helpOpen = false" @restart-game="selectLevel(1)"
@@ -606,10 +540,6 @@ onBeforeUnmount(() => {
       @close="accountOpen = false"
       @session-change="(info) => { authSession = info }"
       @progress-merged="handleMergedProgress"
-    />
-    <LocalVersionModal
-      :open="isHost && localVersionOpen"
-      @close="localVersionOpen = false"
     />
     <CoverScreen
       v-if="isHost && coverOpen"

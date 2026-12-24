@@ -201,37 +201,3 @@
     border: 2px solid CanvasText;
   }
 }
-.desktop-canvas-hidden {
-  visibility: hidden;
-}
-
-.desktop-stage {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-5);
-  background:
-    linear-gradient(180deg, rgba(6, 11, 20, 0.9), rgba(6, 11, 20, 0.35) 150px, transparent 260px),
-    center / cover no-repeat url('/level-background.jpg') var(--bg-shell);
-  color: var(--text-primary);
-}
-
-.desktop-stage h2 {
-  margin: 0 0 var(--space-2);
-  font-size: 1.25rem;
-}
-
-.desktop-stage p {
-  margin: 0;
-  color: var(--text-secondary);
-}
-
-.desktop-stage-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}

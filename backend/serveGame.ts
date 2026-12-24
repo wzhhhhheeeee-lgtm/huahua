@@ -6,7 +6,6 @@ import { basename, extname, isAbsolute, relative, resolve, sep } from 'node:path
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createAiRedrawMiddleware } from './aiRedrawProxy.ts'
 import { createAuthService } from './authService.ts'
-import { createDesktopMode } from './desktopMode.ts'
 
 export const SECURITY_HEADERS: Record<string, string> = {
   'X-Content-Type-Options': 'nosniff',
@@ -27,6 +26,8 @@ const mimeTypes: Record<string, string> = {
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
   '.woff2': 'font/woff2',
   '.zip': 'application/zip',
 }
@@ -75,14 +76,60 @@ export async function serveStaticAsset(req: IncomingMessage, res: ServerResponse
     res.writeHead(404).end()
     return
   }
-  const headers: Record<string, string | number> = { 'Content-Type': mime, 'Content-Length': info.size }
+  if (info.size === 0) {
+    res.writeHead(200, { 'Content-Type': mime, 'Content-Length': 0, 'Accept-Ranges': 'bytes' }).end()
+    return
+  }
+
+  let start = 0
+  let end = info.size - 1
+  let partial = false
+  const rangeHeader = req.headers.range
+  if (typeof rangeHeader === 'string') {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(rangeHeader.trim())
+    const first = match?.[1] ?? ''
+    const second = match?.[2] ?? ''
+    if (!match || (first === '' && second === '')) {
+      res.writeHead(416, { 'Content-Range': `bytes */${info.size}` }).end()
+      return
+    }
+    if (first === '') {
+      const suffixLength = Number(second)
+      if (!Number.isSafeInteger(suffixLength) || suffixLength <= 0) {
+        res.writeHead(416, { 'Content-Range': `bytes */${info.size}` }).end()
+        return
+      }
+      start = Math.max(0, info.size - suffixLength)
+      end = info.size - 1
+    } else {
+      start = Number(first)
+      end = second === '' ? info.size - 1 : Number(second)
+      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end)) {
+        res.writeHead(416, { 'Content-Range': `bytes */${info.size}` }).end()
+        return
+      }
+      end = Math.min(end, info.size - 1)
+    }
+    if (start >= info.size || start > end) {
+      res.writeHead(416, { 'Content-Range': `bytes */${info.size}` }).end()
+      return
+    }
+    partial = true
+  }
+
+  const headers: Record<string, string | number> = {
+    'Content-Type': mime,
+    'Content-Length': end - start + 1,
+    'Accept-Ranges': 'bytes',
+  }
+  if (partial) headers['Content-Range'] = `bytes ${start}-${end}/${info.size}`
   if (extname(file) === '.zip') headers['Content-Disposition'] = `attachment; filename="${basename(file)}"`
-  res.writeHead(200, headers)
+  res.writeHead(partial ? 206 : 200, headers)
   if (req.method === 'HEAD') {
     res.end()
     return
   }
-  const stream = createReadStream(file)
+  const stream = createReadStream(file, { start, end })
   stream.on('error', () => res.destroy())
   res.on('close', () => stream.destroy())
   stream.pipe(res)
@@ -92,7 +139,6 @@ export function createGameRequestHandler(options: {
   distDir?: string
   auth?: ReturnType<typeof createAuthService>
   redraw?: ReturnType<typeof createAiRedrawMiddleware>
-  desktop?: ReturnType<typeof createDesktopMode>
   log?: (entry: Record<string, unknown>) => void
 } = {}) {
   const distDir = options.distDir ?? defaultDist
@@ -101,7 +147,6 @@ export function createGameRequestHandler(options: {
     BTW_AUTH_DB_FILE: process.env.BTW_AUTH_DB_FILE || process.env.BTW_AUTH_STORE_FILE || resolve(fileURLToPath(new URL('../', import.meta.url)), 'data/auth.db'),
   })
   const redraw = options.redraw ?? createAiRedrawMiddleware()
-  const desktop = options.desktop ?? createDesktopMode()
   const log = options.log ?? ((entry) => console.log(JSON.stringify(entry)))
 
   const handler = (req: IncomingMessage, res: ServerResponse): void => {
@@ -140,14 +185,12 @@ export function createGameRequestHandler(options: {
     }
 
     void auth.middleware(req, res, () => {
-      void desktop.middleware(req, res, () => {
-        void redraw(req, res, () => {
-          void serveStaticAsset(req, res, distDir).catch(() => {
-            if (!res.headersSent) sendApiError(res, 400, 'BAD_REQUEST', 'Invalid request.')
-          })
-        }).catch(() => {
-          if (!res.headersSent) sendApiError(res, 500, 'INTERNAL_ERROR', 'Internal server error.')
+      void redraw(req, res, () => {
+        void serveStaticAsset(req, res, distDir).catch(() => {
+          if (!res.headersSent) sendApiError(res, 400, 'BAD_REQUEST', 'Invalid request.')
         })
+      }).catch(() => {
+        if (!res.headersSent) sendApiError(res, 500, 'INTERNAL_ERROR', 'Internal server error.')
       })
     }).catch(() => {
       if (!res.headersSent) sendApiError(res, 500, 'INTERNAL_ERROR', 'Internal server error.')
@@ -157,7 +200,6 @@ export function createGameRequestHandler(options: {
   return {
     handler,
     dispose: () => {
-      desktop.dispose()
       auth.close()
     },
   }

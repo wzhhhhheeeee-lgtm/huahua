@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import { describe, it } from 'node:test'
 import { createAiRedrawMiddleware } from '../backend/aiRedrawProxy.ts'
-import { createDesktopMode } from '../backend/desktopMode.ts'
-import { SECURITY_HEADERS, createGameRequestHandler } from '../backend/serveGame.ts'
+import { SECURITY_HEADERS, createGameRequestHandler, serveStaticAsset } from '../backend/serveGame.ts'
 
 async function callAi(
   middleware: ReturnType<typeof createAiRedrawMiddleware>,
@@ -33,7 +35,6 @@ describe('HTTP server security, health, and unified errors', () => {
     const logs: Record<string, unknown>[] = []
     const { handler, dispose } = createGameRequestHandler({
       redraw: createAiRedrawMiddleware({}),
-      desktop: createDesktopMode(),
       log: (entry) => logs.push(entry),
     })
     const server = createServer(handler)
@@ -62,15 +63,6 @@ describe('HTTP server security, health, and unified errors', () => {
 
       const traversal = await fetch(`${base}/..%2fpackage.json`)
       assert.equal(traversal.status, 404)
-
-      const desktopForbidden = await fetch(`${base}/api/desktop-mode`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Origin: 'https://evil.example' },
-        body: JSON.stringify({ action: 'start' }),
-      })
-      assert.equal(desktopForbidden.status, 403)
-      const desktopJson = await desktopForbidden.json() as { error: { code: string; message: string } }
-      assert.equal(desktopJson.error.code, 'FORBIDDEN')
     } finally {
       dispose()
       await new Promise<void>((resolve) => server.close(() => resolve()))
@@ -99,5 +91,43 @@ describe('HTTP server security, health, and unified errors', () => {
     )
     assert.equal(allowed.status, 200)
     assert.equal(JSON.parse(allowed.body.toString()).balanceCents, 100)
+  })
+
+  it('serves the start-screen MP4 demo with a video MIME type and byte ranges', async () => {
+    const distDir = await mkdtemp(join(tmpdir(), 'btw-video-'))
+    const payload = Buffer.from('00000018ftypmp42')
+    await writeFile(join(distDir, 'cover-gameplay-demo.mp4'), payload)
+    const server = createServer((req, res) => { void serveStaticAsset(req, res, distDir) })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
+    const addr = server.address() as { port: number }
+    const url = `http://127.0.0.1:${addr.port}/cover-gameplay-demo.mp4`
+
+    try {
+      const response = await fetch(url)
+      assert.equal(response.status, 200)
+      assert.equal(response.headers.get('content-type'), 'video/mp4')
+      assert.equal(response.headers.get('accept-ranges'), 'bytes')
+      assert.equal(response.headers.get('content-length'), String(payload.length))
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), payload)
+
+      const partial = await fetch(url, { headers: { Range: 'bytes=2-5' } })
+      assert.equal(partial.status, 206)
+      assert.equal(partial.headers.get('content-range'), `bytes 2-5/${payload.length}`)
+      assert.equal(partial.headers.get('content-length'), '4')
+      assert.deepEqual(Buffer.from(await partial.arrayBuffer()), payload.subarray(2, 6))
+
+      const suffix = await fetch(url, { headers: { Range: 'bytes=-3' } })
+      assert.equal(suffix.status, 206)
+      assert.equal(suffix.headers.get('content-range'), `bytes ${payload.length - 3}-${payload.length - 1}/${payload.length}`)
+      assert.deepEqual(Buffer.from(await suffix.arrayBuffer()), payload.subarray(-3))
+
+      const unsatisfied = await fetch(url, { headers: { Range: 'bytes=99-100' } })
+      assert.equal(unsatisfied.status, 416)
+      assert.equal(unsatisfied.headers.get('content-range'), `bytes */${payload.length}`)
+    } finally {
+      server.closeAllConnections()
+      await new Promise<void>((resolve) => server.close(() => resolve()))
+      await rm(distDir, { recursive: true, force: true })
+    }
   })
 })

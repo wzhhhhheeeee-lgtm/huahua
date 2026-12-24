@@ -87,7 +87,7 @@ frontend/src/components/* & App.vue & main.ts
    - 权威状态与联机载荷（`types.ts`、`GameState.ts`、快照字段、输入消息）；
    - 渲染反馈、粒子、HUD 信息与页面文案（`renderer/*`、`pages/*`、`components/*`）以及对应测试（`tests/*` ↔ `btw-minprogram/tests/*`）。
 2. **仅允许不同步的例外（须在交付说明中明确列出）**：
-   - 仅桌面/浏览器存在的模块：`extension/`、`backend/desktop/` 窗外模式；
+   - 仅桌面/浏览器存在的模块：`extension/`；
    - 受微信小程序平台合规限制的功能：AI 重绘 API 代理、收款码或外部虚拟支付。
 3. **关键差异适配注意**：
    - 小程序端 `core/*` 与全部 `miniprogram/` 文件禁止出现 `window` / `document` / `localStorage` / `BroadcastChannel` / `ResizeObserver` / `requestAnimationFrame`（见 `btw-minprogram/tests/stage5.test.ts`）；
@@ -118,7 +118,7 @@ frontend/src/components/* & App.vue & main.ts
 每次代码修改完成后，提交或交付前均应运行并确保通过**双端全部 4 项**基准验证（Windows PowerShell 若拦截 `npm.ps1`，改用 `npm.cmd`；其中 `tests/aiRedraw.test.ts` 包含本地 HTTP 回环代理测试，须在允许本地回环端口监听的环境下完整运行）：
 
 ```bash
-npm test                                    # 运行网页端全部 11 份单测（含 game / enrichment / levels30 / extensionBridge / crossWindowInput / aiRedraw / desktopMode / tutorial / progress / serveSecurity / authService）
+npm test                                    # 运行网页端全部 10 份单测（含 game / enrichment / levels30 / extensionBridge / crossWindowInput / aiRedraw / tutorial / progress / serveSecurity / authService）
 npm run build                               # 运行 vue-tsc -b 类型检查 + vite build（含生成 btw-window-extension.zip）
 # 仅在存在 btw-minprogram/ 子项目的完整双端仓库内执行：
 npm --prefix btw-minprogram run typecheck   # 运行微信小程序 TypeScript 严格检查

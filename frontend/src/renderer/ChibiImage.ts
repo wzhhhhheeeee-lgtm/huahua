@@ -32,7 +32,7 @@ export function createChibiSprite(buffer: LoadedImageBuffer, name: string): Cust
   pixels.data.set(data)
   sourceCtx.putImageData(pixels, -bounds.minX, -bounds.minY)
 
-  // Limit stored sprite size to 256px max side to preserve localStorage quota while staying sharp at 58px in-game height.
+  // Limit stored sprite size to 256px max side to preserve localStorage quota while staying sharp at the in-game display height.
   const longestSide = Math.max(cropW, cropH)
   const scale = longestSide > MAX_SPRITE_DIMENSION ? MAX_SPRITE_DIMENSION / longestSide : 1
   const targetW = Math.max(1, Math.round(cropW * scale))

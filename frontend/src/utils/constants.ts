@@ -37,13 +37,6 @@ export const VIRTUAL_MAIN_HEIGHT_RATIO = 0.68
 export const VIRTUAL_TOOL_WIDTH_RATIO = 0.34
 export const VIRTUAL_TOOL_HEIGHT_RATIO = 0.58
 
-// 窗外模式自动摆窗：窗口下沿与任务栏之间预留的桌面高度（物理像素）。
-// 须不小于 DesktopGame.cs 中 `74 * scale` 的入场要求，并按 devicePixelRatio 放大以覆盖系统缩放。
-export const DESKTOP_MODE_WINDOW_GAP_PX = 96
-export const DESKTOP_MODE_FIT_MARGIN_PX = 16
-export const DESKTOP_MODE_FIT_MIN_WIDTH = 480
-export const DESKTOP_MODE_FIT_MIN_HEIGHT = 320
-
 export const PORTAL_HOLD_FRAMES = 30
 export const LEVEL_TRANSITION_MS = 950
 export const STITCH_PARTICLE_INTERVAL_MS = 1000 / 6

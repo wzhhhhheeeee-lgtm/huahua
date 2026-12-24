@@ -10,7 +10,6 @@
   - `extensionDownloadPlugin`：开发与预览服务器动态响应 `/btw-window-extension.zip`，构建期通过 `emitFile` 将 `extension/` 打包进生产产物 `dist/btw-window-extension.zip`（无第三方 zip 依赖，使用 `backend/extensionZip.ts` 自研 Store/Deflate-Raw + CRC32 打包器）；同时在 `serve` 模式注入 `__BTW_EXTENSION_DIR__` 供扩展引导弹窗一键复制本地路径。
   - `authPlugin`：挂载 `backend/authService.ts` 提供的双角色 RBAC、会话与云端进度接口（通过 `loadEnv(mode, rootDir, 'BTW_')` 加载配置，并为异步异常提供 JSON `500 INTERNAL_ERROR` 兜底）。
   - `aiRedrawProxyPlugin`：挂载 `backend/aiRedrawProxy.ts` 提供的 `createAiRedrawMiddleware(env)`（通过 `loadEnv(mode, rootDir, ['GRSAI_', 'AI_REDRAW_'])` 加载配置），在开发/预览期提供 `/api/pixel-redraw/env`、`/api/pixel-redraw/billing*` 与 `/api/pixel-redraw` 接口。
-  - `desktopModePlugin`：挂载 `backend/desktopMode.ts` 提供的 `/api/desktop-mode` 中间件，编译并驱动 `backend/desktop/*.cs` Windows 桌面伴随程序。
 - **扩展直启动（`scripts/playWithExtension.mjs`）**：`npm run play` 或双击根目录 `一键启动游戏(含窗口插件).cmd` 时，确保 Vite `5173` 服务就绪，并自动探测本机 Edge (`msedge.exe`) 或 Chrome (`chrome.exe`)，以临时用户目录与 `--load-extension=extension/` 参数直接拉起带窗口适配插件的游戏实例。
 
 ---
@@ -19,7 +18,7 @@
 
 ```text
 chuangjie/
-├── package.json                         # 脚本与依赖定义（dev / play / build / portable / preview / start / test）
+├── package.json                         # 脚本与依赖定义（dev / play / build / preview / start / test）
 ├── tsconfig.json                        # Project References（指向 app 与 node 配置）
 ├── tsconfig.app.json                    # 前端 frontend/src 编译与严格检查配置
 ├── tsconfig.node.json                   # vite.config.ts 与 backend/ 编译配置
@@ -38,29 +37,24 @@ chuangjie/
 │   ├── content.js                       # document_start 注入 DOM 标志并桥接页面 postMessage
 │   ├── README.md                        # 扩展加载说明
 │   └── icons/                           # icon-16.png / icon-48.png / icon-128.png
-├── backend/                             # Node 后端服务、API 中间件与 Windows 桌面伴随源码
+├── backend/                             # Node 后端服务与 API 中间件
 │   ├── serveGame.ts                     # 生产 HTTP 静态服务、CSP 安全头、/health 与 API 网关入口
 │   ├── authService.ts                   # SQLite 参数化查询、scrypt 哈希、HttpOnly 会话、RBAC、防 IDOR 与审计
 │   ├── db/schema.sql                    # SQLite 建表脚本（users / user_progress / sessions / audit_logs）
 │   ├── aiRedrawProxy.ts                 # /api/pixel-redraw* 代理、计费账本、兑换码与限流
-│   ├── desktopMode.ts                   # /api/desktop-mode 本地桥接、C# 编译与进程管理
-│   ├── extensionZip.ts                  # 无外部依赖的 ZIP Buffer 打包器
-│   └── desktop/                         # Windows .NET Framework 4.x WinForms 伴随程序（*.cs）
-├── scripts/                             # 开发启动与本地版打包脚本
-│   ├── playWithExtension.mjs            # 自动启动 Vite + Edge/Chrome 并加载 extension/
-│   ├── buildPortable.mjs                # 打包 Windows 本地便携版并输出 ZIP
-│   └── portable/                        # 便携版启动模板（launch.mjs、启动游戏.cmd、README-本地版.txt）
+│   └── extensionZip.ts                  # 无外部依赖的 ZIP Buffer 打包器
+├── scripts/                             # 开发启动脚本
+│   └── playWithExtension.mjs            # 自动启动 Vite + Edge/Chrome 并加载 extension/
 ├── tests/                               # Node 内置 test runner 自动化测试
 │   ├── register.mjs                     # Node ESM TS 无扩展名解析钩子（resolve .ts / index.ts）
 │   ├── game.test.ts                     # 坐标映射、吸附、虚拟缩放、3 关可通关性、像素化与样式配置单测
 │   ├── extensionBridge.test.ts          # 扩展握手、外框二次补偿、ZIP 打包与 L2 系统最小宽度夹断测试
 │   ├── crossWindowInput.test.ts         # 副窗键盘转发、失焦清键、跨窗缩放共享与对齐同步测试
 │   ├── aiRedraw.test.ts                 # AI 端点拼装、回包提取、localStorage 与代理中间件测试
-│   ├── desktopMode.test.ts              # 窗外模式同源校验与指令边界测试
 │   └── tutorial.test.ts                 # 第 1 关新手 5 步教学状态机测试
 └── frontend/                            # 前端应用根目录
     ├── index.html                       # 单页入口（zh-CN、暗色主题、/favicon.svg、挂载 #app）
-    ├── public/                          # 静态资源（favicon.svg、icons.svg、vfx/、downloads/ 等）
+    ├── public/                          # 静态资源（favicon.svg、icons.svg、vfx/ 等）
     ├── assets/                          # 构建期打包纹理（vfx/）
     └── src/                             # Vue 3 + TypeScript 前端源码
         ├── main.ts                      # 按顺序加载 13 份样式表并挂载 App.vue
@@ -246,13 +240,12 @@ chuangjie/
 |------|------|------|
 | `tests/game.test.ts` | 是 | `CoordinateMapper` 映射与跨缩放 DIP 归一、`WindowSnapping` 16px 吸附、`VirtualWindow` 3 关缩放、`Level 1~3` 物理与完整通关验证、`PixelSprites` 数据/对称性、`WindowSizer` 与 `useWindowSizing` 初始化、工具窗紧凑默认尺寸、像素化与 AI/默认主角及跨窗同步字段测试 |
 | `tests/enrichment.test.ts` | 是 | 第 1 关风阵推挤与工具窗遮挡判定、奖励台阶显影与主线通关回归、星尘碎片收集/存档重生/快照同步/粒子脉冲 |
-| `tests/extensionBridge.test.ts` | 是 | `WindowSizer` 大画布误判防护、`WindowExtensionBridge` 握手与非法消息拦截、`StartupWindowFit` 就绪转换与外框二次补偿、`DesktopWindowFit` 窗外模式自动摆窗/恢复与原生兜底、`extension/background.js` 去全屏与尺寸夹断模拟、`backend/extensionZip.ts` ZIP 完整性、第 2 关系统最小宽度触发回调 |
+| `tests/extensionBridge.test.ts` | 是 | `WindowSizer` 大画布误判防护、`WindowExtensionBridge` 握手与非法消息拦截、`StartupWindowFit` 就绪转换与外框二次补偿、`extension/background.js` 去全屏与尺寸夹断模拟、`backend/extensionZip.ts` ZIP 完整性、第 2 关系统最小宽度触发回调 |
 | `tests/crossWindowInput.test.ts` | 是 | 副窗键盘移动/跳跃/重置转发回主窗、副窗失焦/隐藏/卸载/超时/切换虚拟模式时自动清空远程按键、多窗缩放比例共享（同 DPR）与 `physicalAlign` 对齐补偿 |
 | `tests/aiRedraw.test.ts` | 是 | `AiPixelRedraw` 三种协议 URL 归一化、提示词/请求体构造、多种返回格式图像提取、`localStorage` 存取、以及 `createAiRedrawMiddleware` 环境变量鉴权注入与本地 HTTP 回环代理转码 |
-| `tests/desktopMode.test.ts` | 是 | `/api/desktop-mode` 回环同源请求校验、`input`/`frame` 指令数值边界与防注入构造 |
 | `tests/tutorial.test.ts` | 是 | 第 1 关新手 5 步教学状态机与完成条件测试 |
 
-> 当前 PC 仓库 `npm test` 统一调度 **11 份测试文件**（`game`、`enrichment`、`levels30`、`extensionBridge`、`crossWindowInput`、`aiRedraw`、`desktopMode`、`tutorial`、`progress`、`serveSecurity`、`authService`）。
+> 当前 PC 仓库 `npm test` 统一调度 **10 份测试文件**（`game`、`enrichment`、`levels30`、`extensionBridge`、`crossWindowInput`、`aiRedraw`、`tutorial`、`progress`、`serveSecurity`、`authService`）。
 
 ### 服务端 HTTP 接口契约
 
@@ -263,17 +256,5 @@ chuangjie/
 - **云端进度与防 IDOR**：`GET/PUT /api/me/progress`、`GET /api/users/:userId/progress`
 - **管理员控制台（仅 `admin`）**：`GET /api/admin/overview`、`GET /api/admin/users?q=`、`POST /api/admin/users/:userId/status`、`GET /api/admin/audit-logs?q=&limit=`
 - **AI 重绘与计费**：`GET /api/pixel-redraw/env`、`GET /api/pixel-redraw/billing`、`POST /api/pixel-redraw/billing/redeem`、`POST /api/pixel-redraw`
-- **Windows 窗外模式（回环同源）**：`POST /api/desktop-mode`
 - 统一错误响应结构：`{ error: { code: string, message: string } }`
-## Windows 窗外模式
-
-`useDesktopMode` 将角色 PNG 和浏览器舞台坐标发送到本机同源的 `/api/desktop-mode`。开发服务和生产服务均注册该接口。Node 验证请求来自回环地址和当前 HTTP Origin，随后通过标准输入启动并更新 WinForms 伴随程序。伴随程序回传玩法阶段，文件路径和文件动作留在原生进程内。
-
-进入模式前 `DesktopWindowFit` 自动摆窗：窗口最大化或下方桌面不足时，通过窗口适配扩展（`BTW_RESIZE_WINDOW` → `chrome.windows.update` 取消最大化）把窗口缩小并上移，窗口下沿与任务栏之间按 `DESKTOP_MODE_WINDOW_GAP_PX = 96`（乘 `devicePixelRatio` 覆盖系统缩放）预留桌面，满足伴随程序 `74 * scale` 的入场空间；弹出窗场景回退到原生 `moveTo`/`resizeTo`。摆窗前记录窗口快照，退出或异常断开时自动恢复。扩展不可用时，`DesktopGame.cs` 会在首次收到 `frame` 后发现空间不足就用 `ShowWindow(SW_RESTORE)` + `MoveWindow` 直接还原并摆好浏览器窗口（`DesktopGap = 96 * scale`），并在 `OnFormClosed` 恢复原窗口状态后关闭；仅当伴随程序也无法完成摆窗时才提示手动调整。
-
-`DesktopGame.cs` 在透明窗上以 60 Hz 模拟整个桌面教学。进入时暂停网页权威物理，退出时恢复原关卡。伴随程序通过浏览器原生窗口位置补偿拖动，使用 Explorer 的桌面视图提供碰撞位置，使用操作系统的默认应用打开项目。回收前重新校验 Explorer 项目和文件身份，并在 Windows 的文件操作回调中拒绝不可回收的项目。
-
-透明层只放置一个游戏道具「回收站」：尺寸读取 Explorer 当前桌面图标尺寸，固定在屏幕底部，名称绘制在图标下方，图标与名称一起参与命中、高亮与绘制区域裁剪。携带文件、文件夹或快捷方式靠近回收站时，按 F 可直接投掷进回收站，也可长按 E 确认；回收前会再次核对文件身份。桌面图标不再绘制深色方块边框，角色站上时只浮现金色高亮环；被抱起或本局移动的图标用图标本身与柔和阴影表示，不填充黑底。被抱起或本局移动的桌面方块在无法提取系统图标时改画文件/文件夹占位图形，透明层上不再出现纯黑方块。
-
-每次下落计算记录支撑角色的桌面方块，交互时优先选中该方块。抱起后将该方块移出碰撞检测，放下时通过 Explorer 更新单个图标的视图位置。自动排列或视图拒绝移动时，伴随程序在当前会话保留方块位置，直到 Explorer 中的对应图标位置发生变化或窗外模式结束。
 

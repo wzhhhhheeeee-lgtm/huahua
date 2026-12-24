@@ -1,11 +1,10 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vue from '@vitejs/plugin-vue'
-import { defineConfig, loadEnv, type Plugin, type ViteDevServer } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { createAiRedrawMiddleware, type AiRedrawEnv } from './backend/aiRedrawProxy.ts'
 import { createAuthService, type AuthEnv } from './backend/authService.ts'
 import { buildExtensionZipBuffer } from './backend/extensionZip.ts'
-import { createDesktopMode } from './backend/desktopMode.ts'
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url))
 const frontendDir = path.join(rootDir, 'frontend')
@@ -96,21 +95,6 @@ function aiRedrawProxyPlugin(env: AiRedrawEnv): Plugin {
   }
 }
 
-function desktopModePlugin(): Plugin {
-  function configure(server: Pick<ViteDevServer, 'middlewares' | 'httpServer'>): void {
-    const desktop = createDesktopMode()
-    server.middlewares.use((req, res, next) => {
-      void desktop.middleware(req, res, next).catch(() => sendPluginError(res))
-    })
-    server.httpServer?.once('close', desktop.dispose)
-  }
-  return {
-    name: 'btw-desktop-mode',
-    configureServer: configure,
-    configurePreviewServer: configure,
-  }
-}
-
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => {
   const env = loadEnv(mode, rootDir, ['GRSAI_', 'AI_REDRAW_']) as AiRedrawEnv
@@ -122,7 +106,7 @@ export default defineConfig(({ command, mode }) => {
   return {
     root: frontendDir,
     envDir: rootDir,
-    plugins: [vue(), extensionDownloadPlugin(), authPlugin(authEnv), aiRedrawProxyPlugin(env), desktopModePlugin()],
+    plugins: [vue(), extensionDownloadPlugin(), authPlugin(authEnv), aiRedrawProxyPlugin(env)],
     build: {
       outDir: path.join(rootDir, 'dist'),
       emptyOutDir: true,

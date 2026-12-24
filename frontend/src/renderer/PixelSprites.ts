@@ -15,13 +15,17 @@ export { HERO_FRAMES, type HeroPose }
 
 export const HERO_SPRITE_WIDTH = 20
 export const HERO_SPRITE_HEIGHT = 24
+/** In-game render height in world units. Kept close to PLAYER_SIZE so the chibi hero fits platforms and pickups. */
+export const HERO_SPRITE_TARGET_HEIGHT = 32
 
 export function getHeroSpriteGeometry(position: Point, sprite: CustomSpriteData | null) {
   const width = sprite?.width ?? HERO_SPRITE_WIDTH
   const height = sprite?.height ?? HERO_SPRITE_HEIGHT
-  const targetHeight = height >= 60 ? 58 : 52
-  const scale = sprite?.imageUrl ? 58 / height
-    : sprite ? Math.max(0.75, Math.min(2.2, targetHeight / height)) : 2
+  const scale = sprite?.imageUrl
+    ? HERO_SPRITE_TARGET_HEIGHT / height
+    : sprite
+      ? Math.max(0.75, Math.min(2.2, HERO_SPRITE_TARGET_HEIGHT / height))
+      : HERO_SPRITE_TARGET_HEIGHT / HERO_SPRITE_HEIGHT
   const w = width * scale
   const h = height * scale
   return {

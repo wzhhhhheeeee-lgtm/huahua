@@ -24,7 +24,6 @@ interface RuntimeCallbacks {
   getToolWindows: () => GameWindow[]
   getVirtualScale: () => number
   isPaused: () => boolean
-  isDesktopActive?: () => boolean
   isFullscreenOpen: () => boolean
   onModeChange: (mode: WindowMode) => void
   onStageRectChange: (rect: GameWindow) => void
@@ -80,7 +79,6 @@ export function mountGameRuntime(cb: RuntimeCallbacks): GameRuntimeHandle {
   })
 
   const keyboardInput = new KeyboardInput({
-    isEnabled: () => !cb.isDesktopActive?.(),
     onToggleVirtual: () =>
       cb.isHost ? windowManager.toggleVirtualMode() : windowManager.requestVirtualMode('user_request'),
     onOpenTool: () => windowManager.openToolWindow(),
@@ -128,19 +126,17 @@ export function mountGameRuntime(cb: RuntimeCallbacks): GameRuntimeHandle {
   const canvasLoop = new Canvas2D(cb.canvasEl, cb.state, cb.isHost ? keyboardInput : null, {
     authority: cb.isHost,
     getWindowId: () => (cb.isHost ? 'main' : cb.ownWindowId),
-    showFullMap: () => cb.getMode() === 'physical' && !cb.isDesktopActive?.() &&
+    showFullMap: () => cb.getMode() === 'physical' &&
       (fullscreenDetect?.shouldShowFullMap() ?? false),
     getScale: () =>
       cb.getMode() === 'virtual' ? cb.getVirtualScale() : windowManager.getRenderScale(),
-    isPaused: () => cb.isPaused() || Boolean(cb.isDesktopActive?.()),
+    isPaused: () => cb.isPaused(),
     sound: cb.sound,
     beforeRender: () => {
       windowManager.beforeRender()
       fullscreenDetect?.refresh()
     },
-    afterTick: () => {
-      if (!cb.isDesktopActive?.()) levelManager.checkVictory()
-    },
+    afterTick: () => levelManager.checkVictory(),
     onReset: (reason) => levelManager.reset(reason),
     onFrameSync: () => {
       windowManager.afterTick()

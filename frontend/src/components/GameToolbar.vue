@@ -28,7 +28,6 @@ const emit = defineEmits<{
   openCharacter: []
   openAccount: []
   openHelp: []
-  openDesktop: []
 }>()
 
 const shellRef = ref<HTMLElement | null>(null)
@@ -223,20 +222,6 @@ onBeforeUnmount(() => {
               <path v-if="hintCollapsed" d="M3 3l10 10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
             </svg>
             <span v-if="!compactToolbar">指引</span>
-          </button>
-          <button
-            type="button"
-            class="toolbar-btn"
-            aria-label="窗外模式"
-            title="进入窗外模式"
-            @click="emit('openDesktop')"
-          >
-            <svg class="btn-icon" viewBox="0 0 16 16" aria-hidden="true">
-              <rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.4" />
-              <path d="M5.5 14h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-              <path d="M8 5v3.5m0 0L6.4 6.9M8 8.5l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-            <span v-if="!compactToolbar">窗外模式</span>
           </button>
         </div>
 

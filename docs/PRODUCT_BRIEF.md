@@ -23,8 +23,7 @@
 
 用户省去的成本：
 - 无需下载数百 MB 客户端或注册门槛即可开玩全部 30 关（免登录即玩，登录解锁云端同步）；
-- 内置单屏虚拟窗降级模式，即使在单屏/全屏/不支持多弹窗的设备上也能 100% 通关；
-- Windows 便携版内置 Node 运行时，双击 `启动游戏.cmd` 即可体验真实桌面图标交互（省去配环境成本）。
+- 内置单屏虚拟窗降级模式，即使在单屏/全屏/不支持多弹窗的设备上也能 100% 通关。
 
 ## 4. 创意与差异化对比（可当场演示）
 
@@ -33,7 +32,6 @@
 | 窗口角色 | 被动展示画布 | **窗口本身即地形**：拼桥、挡风、挤水、X 光透视、星泉托举 | 第 1/2/3 关实时拖动/缩放工具窗 |
 | 跨窗物理一致性 | 依赖手动摆窗，缩放即错位 | `BroadcastChannel` + `zoom/dpr` 逆缩放 + `Alt+方向键` `1px` 微调 + 失焦自动清键 | 顶栏「工具窗」并排 + 左上角对齐条 |
 | OS 最小窗宽突破 | 被系统限制在 ~500px 无法缩小 | 第 2 关画布右边框专属单边挤水交互（逻辑宽可压至 `200px`） | 第 2 关真实多窗模式下拖右蓝边 |
-| 跨界桌面交互 | 局限于浏览器内部 | Windows 窗外模式：透明层角色落入真实桌面、踩桌面图标、抱文件投回收站 | 本地版顶栏「窗外模式」 |
 | 角色定制 | 静态换色或硬编码皮肤 | 内置「小蓝/小粉」+ 框选裁剪 + 服务端代理 AI Q 版重绘（含限流/防透支/兑换码） | 顶栏「角色」工坊 |
 | 账号与安全 | 仅前端隐藏按钮 / 无服务端校验 | 双角色 RBAC、后端逐接口鉴权、`scrypt` 加盐哈希、防 IDOR 越权与审计日志 | 顶栏「账号」中心 + 自动化测试 |
 
@@ -56,5 +54,5 @@
 | 规则一致与防重复 | `frontend/src/core/ProgressStore.ts`、`backend/authService.ts` (`PUT /api/me/progress`) | `mergeCampaignProgress` 幂等并集 + 最大光尘合并，登录后通关自动同步 |
 | 跨窗通信与防卡键 | `frontend/src/modules/WindowSync.ts`、`frontend/src/modules/WindowManager.ts`、`frontend/src/input/KeyboardInput.ts` | `BroadcastChannel('game-sync')`、心跳淘汰、失焦/卸载强清远程按键 |
 | 异常恢复 | `frontend/src/modules/authClient.ts`、`frontend/src/components/AccountModal.vue` | `401` 自动清态并跳回登录、断网/恢复提醒、空态与二次确认齐全 |
-| 权限与安全 | `backend/authService.ts`、`backend/db/schema.sql`、`backend/serveGame.ts`、`backend/aiRedrawProxy.ts`、`backend/desktopMode.ts` | SQLite 参数化查询、`scrypt` 随机盐、`HttpOnly` 会话、双角色 RBAC、防 IDOR、`CSP`、回环同源校验 |
+| 权限与安全 | `backend/authService.ts`、`backend/db/schema.sql`、`backend/serveGame.ts`、`backend/aiRedrawProxy.ts` | SQLite 参数化查询、`scrypt` 随机盐、`HttpOnly` 会话、双角色 RBAC、防 IDOR、`CSP`、同源校验 |
 | 自动化测试 | `tests/*.test.ts`（`npm test`） | 覆盖坐标/吸附/30 关/跨窗清键/扩展桥/AI 计费防透支/RBAC/IDOR/注入与安全头 |

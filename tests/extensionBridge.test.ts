@@ -8,12 +8,6 @@ import { level1 } from '../frontend/src/levels/level1.ts'
 import { level2 } from '../frontend/src/levels/level2.ts'
 import { StartupWindowFit } from '../frontend/src/modules/StartupWindowFit.ts'
 import {
-  computeDesktopFitBounds,
-  DesktopWindowFit,
-  desktopFitGap,
-  isDesktopFitNeeded,
-} from '../frontend/src/modules/DesktopWindowFit.ts'
-import {
   computeRefinedBounds,
   EXT_SOURCE,
   PAGE_SOURCE,
@@ -31,8 +25,6 @@ function withFakeBrowserEnv(
   run: (helpers: {
     posted: PostedRecord[]
     openedUrls: string[]
-    nativeMoves: Array<[number, number]>
-    nativeResizes: Array<[number, number]>
     dispatchMessage: (data: unknown, origin?: string, source?: unknown) => void
   }) => Promise<void> | void,
 ): Promise<void> {
@@ -41,8 +33,6 @@ function withFakeBrowserEnv(
   const listeners = new Set<(event: MessageEvent<unknown>) => void>()
   const posted: PostedRecord[] = []
   const openedUrls: string[] = []
-  const nativeMoves: Array<[number, number]> = []
-  const nativeResizes: Array<[number, number]> = []
 
   const fakeWindow = {
     location: { origin: 'http://localhost:5173', href: 'http://localhost:5173/', search: '' },
@@ -61,12 +51,6 @@ function withFakeBrowserEnv(
     clearTimeout,
     setInterval,
     clearInterval,
-    moveTo(left: number, top: number) {
-      nativeMoves.push([left, top])
-    },
-    resizeTo(width: number, height: number) {
-      nativeResizes.push([width, height])
-    },
     addEventListener(type: string, cb: (event: MessageEvent<unknown>) => void) {
       if (type === 'message') listeners.add(cb)
     },
@@ -101,7 +85,7 @@ function withFakeBrowserEnv(
     for (const cb of listeners) cb(event)
   }
 
-  return Promise.resolve(run({ posted, openedUrls, nativeMoves, nativeResizes, dispatchMessage })).finally(() => {
+  return Promise.resolve(run({ posted, openedUrls, dispatchMessage })).finally(() => {
     ;(globalThis as Record<string, unknown>).window = prevWindow
     ;(globalThis as Record<string, unknown>).document = prevDocument
   })
@@ -447,118 +431,6 @@ describe('WindowExtensionBridge and direct resize sizing', () => {
       })
       await new Promise((resolve) => setTimeout(resolve, 10))
       assert.equal(clampedWidth, req.payload.width + 64)
-      fit.dispose()
-    })
-  })
-})
-
-describe('DesktopWindowFit and desktop-mode auto-fit bounds', () => {
-  const screen1280 = { width: 1280, height: 800, availWidth: 1280, availHeight: 752, availLeft: 0, availTop: 0 }
-
-  it('computes shrunk, lifted bounds for a maximized window', () => {
-    const bounds = { left: -7, top: -7, width: 1293, height: 765 }
-    assert.deepEqual(computeDesktopFitBounds(bounds, screen1280, 1), {
-      left: 0,
-      top: 0,
-      width: 1248,
-      height: 656,
-    })
-  })
-
-  it('scales the desktop gap with device pixel ratio to cover system DPI', () => {
-    assert.equal(desktopFitGap(1), 96)
-    assert.equal(desktopFitGap(1.25), 120)
-    assert.equal(desktopFitGap(1.5), 144)
-    assert.equal(desktopFitGap(2), 192)
-    const bounds = { left: -7, top: -7, width: 1293, height: 765 }
-    assert.equal(computeDesktopFitBounds(bounds, screen1280, 1.5).height, 608)
-  })
-
-  it('detects windows that need fitting and skips those that already expose the desktop', () => {
-    assert.equal(isDesktopFitNeeded({ left: -7, top: -7, width: 1293, height: 765 }, screen1280), true)
-    assert.equal(isDesktopFitNeeded({ left: 40, top: 200, width: 900, height: 500 }, screen1280), true)
-    assert.equal(isDesktopFitNeeded({ left: 40, top: 20, width: 900, height: 500 }, screen1280), false)
-  })
-
-  it('skips fitting when the current window already exposes desktop space below', async () => {
-    await withFakeBrowserEnv(undefined, async ({ posted }) => {
-      const fit = new DesktopWindowFit()
-      assert.equal(await fit.prepare(), 'skipped')
-      assert.equal(
-        posted.some((entry) => (entry.data as { type?: string }).type === 'BTW_RESIZE_WINDOW'),
-        false,
-      )
-      fit.dispose()
-    })
-  })
-
-  it('reports unavailable when fitting is needed but neither extension nor popup resize works', async () => {
-    await withFakeBrowserEnv(undefined, async () => {
-      const win = (globalThis as Record<string, unknown>).window as {
-        outerWidth: number
-        outerHeight: number
-      }
-      win.outerWidth = 1920
-      win.outerHeight = 1032
-      const fit = new DesktopWindowFit()
-      assert.equal(await fit.prepare(), 'unavailable')
-      fit.dispose()
-    })
-  })
-
-  it('auto-fits via extension before entering and restores previous bounds on exit', async () => {
-    await withFakeBrowserEnv(undefined, async ({ posted, dispatchMessage }) => {
-      const win = (globalThis as Record<string, unknown>).window as {
-        outerWidth: number
-        outerHeight: number
-      }
-      win.outerWidth = 1920
-      win.outerHeight = 1032
-      const fit = new DesktopWindowFit()
-      dispatchMessage({ source: EXT_SOURCE, type: 'BTW_EXTENSION_READY' })
-
-      const preparePromise = fit.prepare()
-      const req = posted.at(-1)?.data as { type: string; requestId: string; payload: Record<string, number> }
-      assert.equal(req.type, 'BTW_RESIZE_WINDOW')
-      assert.deepEqual(req.payload, { left: 0, top: 0, width: 1888, height: 936 })
-      dispatchMessage({
-        source: EXT_SOURCE,
-        type: 'BTW_RESIZE_RESULT',
-        requestId: req.requestId,
-        ok: true,
-      })
-      assert.equal(await preparePromise, 'fitted')
-
-      const restorePromise = fit.restore()
-      const restoreReq = posted.at(-1)?.data as { type: string; requestId: string; payload: Record<string, number> }
-      assert.equal(restoreReq.type, 'BTW_RESIZE_WINDOW')
-      assert.deepEqual(restoreReq.payload, { left: 0, top: 0, width: 1920, height: 1032 })
-      dispatchMessage({
-        source: EXT_SOURCE,
-        type: 'BTW_RESIZE_RESULT',
-        requestId: restoreReq.requestId,
-        ok: true,
-      })
-      assert.equal(await restorePromise, true)
-      assert.equal(await fit.restore(), false)
-      fit.dispose()
-    })
-  })
-
-  it('falls back to native moveTo/resizeTo in popup windows without the extension', async () => {
-    await withFakeBrowserEnv(undefined, async ({ nativeMoves, nativeResizes }) => {
-      const win = (globalThis as Record<string, unknown>).window as {
-        outerWidth: number
-        outerHeight: number
-        location: { origin: string; href: string; search: string }
-      }
-      win.location.search = '?window=popup'
-      win.outerWidth = 1920
-      win.outerHeight = 1032
-      const fit = new DesktopWindowFit()
-      assert.equal(await fit.prepare(), 'fitted')
-      assert.deepEqual(nativeResizes.at(-1), [1888, 936])
-      assert.deepEqual(nativeMoves.at(-1), [0, 0])
       fit.dispose()
     })
   })

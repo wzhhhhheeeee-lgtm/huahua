@@ -261,62 +261,6 @@ dialog.game-dialog[open]:where(:not([data-closing]))::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
-.local-version-dialog {
-  width: min(560px, calc(100vw - 32px));
-}
-
-.local-version-steps {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin: 0 0 var(--space-4);
-  padding-inline-start: 22px;
-  color: var(--text-secondary);
-  font-size: 0.875rem;
-  line-height: 1.55;
-}
-
-.local-version-steps code {
-  padding: 1px 5px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-xs);
-  background: var(--bg-surface);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-}
-
-.local-version-note {
-  margin: 0 0 var(--space-2);
-  padding: 9px 11px;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-canvas);
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
-}
-
-.local-version-download {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-block-size: 36px;
-  padding: 8px 16px;
-  border: 1px solid rgba(46, 229, 157, 0.55);
-  border-radius: var(--radius-sm);
-  background: linear-gradient(180deg, rgba(46, 229, 157, 0.24), rgba(46, 229, 157, 0.14));
-  color: #ecfdf5;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.local-version-download:hover {
-  border-color: rgba(46, 229, 157, 0.8);
-  color: #fff;
-}
-
 .completion-progress-summary {
   display: inline-block;
   margin: 0 0 10px;

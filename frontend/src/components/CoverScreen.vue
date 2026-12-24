@@ -35,6 +35,12 @@ function pickInitialLevel(requested: number, progress?: CampaignProgress): numbe
 const initialLevel = pickInitialLevel(props.levelId, props.progress)
 const dialogRef = ref<HTMLDialogElement | null>(null)
 const startButtonRef = ref<HTMLButtonElement | null>(null)
+const previewVideoRef = ref<HTMLVideoElement | null>(null)
+const previewPlaying = ref(false)
+const previewMotionQuery = typeof window !== 'undefined'
+  ? window.matchMedia('(prefers-reduced-motion: reduce)')
+  : null
+const prefersReducedMotion = ref(previewMotionQuery?.matches ?? false)
 const selectedLevel = ref<number>(initialLevel)
 const activeWorldId = ref<number>(getWorldForLevel(initialLevel).id)
 
@@ -63,12 +69,43 @@ function selectWorld(worldId: number): void {
   }
 }
 
+function startPreviewPlayback(): void {
+  const video = previewVideoRef.value
+  if (!video) return
+  video.muted = true
+  void video.play().catch(() => {
+    previewPlaying.value = false
+  })
+}
+
+function togglePreviewPlayback(): void {
+  const video = previewVideoRef.value
+  if (!video) return
+  if (video.paused || video.ended) startPreviewPlayback()
+  else video.pause()
+}
+
+function handlePreviewKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return
+  event.preventDefault()
+  togglePreviewPlayback()
+}
+
+function handlePreviewMotionChange(event: MediaQueryListEvent): void {
+  prefersReducedMotion.value = event.matches
+  if (event.matches) previewVideoRef.value?.pause()
+  else startPreviewPlayback()
+}
+
 onMounted(() => {
   openModalDialog(dialogRef.value)
+  previewMotionQuery?.addEventListener('change', handlePreviewMotionChange)
+  if (!previewMotionQuery?.matches) startPreviewPlayback()
   void nextTick(() => startButtonRef.value?.focus())
 })
 
 onBeforeUnmount(() => {
+  previewMotionQuery?.removeEventListener('change', handlePreviewMotionChange)
   void closeModalDialog(dialogRef.value)
 })
 
@@ -168,20 +205,42 @@ function start(): void {
 
         <figure class="cover-preview">
           <div class="cover-preview-screen">
-            <img
-              src="/cover-gameplay.webp"
-              width="1220"
-              height="568"
-              alt="《滑滑窗》第一关实机画面：两扇浏览器窗口拼成绿桥，主角站在桥上。"
-              decoding="async"
-              fetchpriority="high"
-            />
-            <span class="cover-preview-label">实机画面</span>
+            <video
+              ref="previewVideoRef"
+              class="cover-preview-video"
+              src="/cover-gameplay-demo.mp4"
+              poster="/cover-gameplay-poster.jpg"
+              width="1280"
+              height="584"
+              :autoplay="!prefersReducedMotion"
+              muted
+              loop
+              playsinline
+              preload="metadata"
+              tabindex="0"
+              role="button"
+              :aria-label="previewPlaying ? '暂停第一关实机玩法演示' : '播放第一关实机玩法演示'"
+              @click="togglePreviewPlayback"
+              @keydown="handlePreviewKeydown"
+              @play="previewPlaying = true"
+              @pause="previewPlaying = false"
+            >
+              当前浏览器不支持视频播放，可查看海报图了解第一关玩法。
+            </video>
           </div>
           <figcaption class="cover-preview-caption">
             <span class="cover-preview-index">{{ formatIndex(selected.id) }}</span>
             <span class="cover-preview-name">{{ selected.name }}</span>
             <span class="cover-preview-note">{{ selectedMeta.note }}</span>
+            <span class="cover-preview-label" aria-hidden="true">
+              <svg v-if="previewPlaying" viewBox="0 0 10 10" width="8" height="8">
+                <path d="M2 1.5h2.1v7H2zM5.9 1.5H8v7H5.9z" fill="currentColor" />
+              </svg>
+              <svg v-else viewBox="0 0 10 10" width="8" height="8">
+                <path d="M2.4 1.4 8.4 5l-6 3.6z" fill="currentColor" />
+              </svg>
+              {{ previewPlaying ? '第1关演示' : '点击播放' }}
+            </span>
           </figcaption>
         </figure>
       </main>
